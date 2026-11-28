@@ -359,7 +359,7 @@ cd Backend
 python3.12 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
-# Runtime + test tooling (pytest is intentionally not a production dependency)
+#  Runtime + test tooling (pytest is intentionally not a production dependency)
 pip install -r requirements-dev.txt
 
 cp .env.example .env
