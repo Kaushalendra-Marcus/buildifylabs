@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from './auth-store'
 import { ForgotPasswordScreen } from './ForgotPasswordScreen'
 import { ResetPasswordScreen } from './ResetPasswordScreen'
+import { RequireGuest } from './route-guards'
 import { SigninScreen } from './SigninScreen'
 import { SignupScreen } from './SignupScreen'
 import { VerifyEmailScreen } from './VerifyEmailScreen'
@@ -79,6 +80,34 @@ describe('Auth screens (F1)', () => {
         expect(useAuthStore.getState().status).toBe('authenticated'),
       )
       expect(useAuthStore.getState().user?.plan).toBe('free')
+    })
+
+    it('keeps the form mounted on a failed guest sign-in so the error is visible', async () => {
+      vi.mocked(authApi.guest).mockRejectedValue(
+        new ApiError(429, {
+          detail: 'Too many requests. Please try again later.',
+        }),
+      )
+      const user = userEvent.setup()
+
+      render(
+        <MemoryRouter>
+          <RequireGuest>
+            <SigninScreen />
+          </RequireGuest>
+        </MemoryRouter>,
+      )
+
+      await user.click(
+        screen.getByRole('button', { name: 'Continue as guest' }),
+      )
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Too many requests. Please try again later.',
+      )
+      expect(
+        screen.getByRole('button', { name: 'Continue as guest' }),
+      ).toBeInTheDocument()
     })
 
     it('guest sign-in sends a stable persisted device_id', async () => {

@@ -28,7 +28,6 @@ from app.middlewares.auth_rate_limiter import (
 )
 from app.schemas.auth import GuestAuthRequest
 from app.schemas.auth import GoogleAuthRequest
-from app.schemas.auth import TokenResponse
 from app.schemas.auth import AuthResponse
 from app.schemas.auth import RefreshTokenRequest
 from app.schemas.auth import ForgotPasswordRequest
@@ -73,7 +72,7 @@ async def google(data: GoogleAuthRequest, db: AsyncSession = Depends(get_db)):
     return await google_login(db, data.token)
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post("/refresh", response_model=AuthResponse)
 async def refresh(data: RefreshTokenRequest, db: AsyncSession = Depends(get_db)):
     payload = verify_refresh_token(data.refresh_token)
 
@@ -110,6 +109,11 @@ async def refresh(data: RefreshTokenRequest, db: AsyncSession = Depends(get_db))
     await db.refresh(user)
 
     return {
+        # The user is returned with the rotated tokens so a reload can rebuild
+        # the session's identity (plan badge, guest restrictions) — the access
+        # token is memory-only and the refresh response is the only thing the
+        # client sees on app load.
+        "user": user,
         "access_token": create_access_token(user.id, user.token_version),
         "refresh_token": create_refresh_token(user.id, user.token_version),
     }

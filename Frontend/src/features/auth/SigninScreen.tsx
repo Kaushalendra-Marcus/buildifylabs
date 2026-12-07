@@ -15,10 +15,11 @@ import { FormError } from './FormError';
 import { PasswordField } from './PasswordField';
 
 export function SigninScreen() {
-  const { signin, signInAsGuest } = useAuth();
+  const { signin, signInAsGuest, status } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const pending = status === 'loading';
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -74,8 +75,8 @@ export function SigninScreen() {
 
       <FormError message={error} />
 
-      <button className="auth-form__submit" type="submit">
-        Sign in
+      <button className="auth-form__submit" type="submit" disabled={pending}>
+        {pending ? 'Signing in…' : 'Sign in'}
       </button>
 
       <div className="auth-form__links">
@@ -83,7 +84,12 @@ export function SigninScreen() {
         <Link to="/signup">Create an account</Link>
       </div>
 
-      <button className="auth-form__guest" type="button" onClick={handleGuest}>
+      <button
+        className="auth-form__guest"
+        type="button"
+        onClick={handleGuest}
+        disabled={pending}
+      >
         Continue as guest
       </button>
     </form>

@@ -37,6 +37,10 @@ export function RequireGuest({ children }: { children: ReactNode }) {
   const status = useAuthStore((s) => s.status);
 
   if (status === 'authenticated') return <Navigate to="/app" replace />;
-  if (status === 'idle' || status === 'loading') return <RouteLoading />;
+  // `loading` means an auth ACTION is in flight, not that the session is
+  // still being resolved (that's `idle`). Keep the form mounted so a failure
+  // can render its error in place — unmounting it here swallowed every
+  // sign-in/guest error, because setError ran on a removed component.
+  if (status === 'idle') return <RouteLoading />;
   return children;
 }

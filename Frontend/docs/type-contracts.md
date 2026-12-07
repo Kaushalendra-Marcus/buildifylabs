@@ -21,10 +21,11 @@ interface AuthResponse {
   token_type: "bearer";
 }
 
-interface TokenResponse {              // POST /auth/refresh response — no `user` field
+interface TokenResponse {              // POST /auth/refresh response — carries `user`
   access_token: string;
   refresh_token: string | null;
   token_type: "bearer";
+  user?: AuthUserResponse;
 }
 
 interface SignupRequest { email?: string; name?: string; password?: string; }

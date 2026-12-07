@@ -16,11 +16,13 @@ export interface AuthResponse {
   token_type: 'bearer';
 }
 
-/** POST /auth/refresh response — no `user` field. */
+/** POST /auth/refresh response — carries the user so a reload can rebuild
+ *  the session's identity (plan badge, guest restrictions) alongside tokens. */
 export interface TokenResponse {
   access_token: string;
   refresh_token: string | null;
   token_type: 'bearer';
+  user?: AuthUserResponse;
 }
 
 export interface SignupRequest {

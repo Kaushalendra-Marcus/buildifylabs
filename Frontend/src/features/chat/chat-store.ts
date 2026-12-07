@@ -149,9 +149,20 @@ interface ChatState {
 }
 
 let nextId = 0;
+/**
+ * Globally unique id for messages AND conversations. A process-local counter
+ * is not enough: conversation ids are persisted (localStorage) and the module
+ * reloads with the counter reset, so `m-1` minted after a refresh could collide
+ * with the persisted `m-1` thread — "New chat" would then reopen the old
+ * transcript and append to it. Message ids share the helper because duplicate
+ * React keys after a reload would break rendering the same way.
+ */
 function makeId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
   nextId += 1;
-  return `m-${nextId}`;
+  return `m-${Date.now().toString(36)}-${nextId}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export const useChatStore = create<ChatState>()(

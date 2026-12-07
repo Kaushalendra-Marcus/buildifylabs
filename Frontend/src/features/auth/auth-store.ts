@@ -44,10 +44,14 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   setTokens: (tokens) => {
     tokenStorage.setTokens(tokens.access_token, tokens.refresh_token ?? null);
-    set({
+    set((state) => ({
+      // A refresh response carries the user, so identity (name, plan, guest
+      // restrictions) survives a full page reload. Older/other token payloads
+      // without a user keep whatever identity is already in the store.
+      user: tokens.user ?? state.user,
       accessToken: tokens.access_token,
       status: tokens.access_token ? 'authenticated' : 'unauthenticated',
-    });
+    }));
   },
 
   setUser: (user) => set({ user }),

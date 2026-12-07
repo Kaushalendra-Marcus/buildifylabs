@@ -87,6 +87,27 @@ class TestSignup:
         assert second.json()["user"]["plan"] == "guest"
         assert first.json()["user"]["id"] == second.json()["user"]["id"]
 
+    def test_refresh_returns_the_user_identity(self, client):
+        """A reload only has the refresh token; the rotated session must carry
+        the user too so the plan badge / guest restrictions come back."""
+        test_client, _sender = client
+        login = test_client.post(
+            "/auth/guest", json={"device_id": "device-refresh-identity"}
+        )
+        assert login.status_code == 200
+        tokens = login.json()
+
+        resp = test_client.post(
+            "/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+        )
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["user"]["id"] == tokens["user"]["id"]
+        assert body["user"]["plan"] == "guest"
+        assert body["access_token"]
+        assert body["refresh_token"]
+
     def test_signup_succeeds_with_tokens(self, client):
         test_client, sender = client
         resp = test_client.post(

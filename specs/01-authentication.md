@@ -54,12 +54,14 @@ All responses on success use `AuthResponse` unless noted:
 | `POST /auth/signin` | `LoginRequest { email, password }` | 200 `AuthResponse` | 400 invalid credentials / not verified / disabled |
 | `POST /auth/guest` | `GuestAuthRequest { device_id? }` | 200 `AuthResponse` | 403 guest quota exhausted |
 | `POST /auth/google` | `GoogleAuthRequest { token }` | 200 `AuthResponse` | 401 invalid Google token; 400 no email from Google; 403 disabled |
-| `POST /auth/refresh` | `RefreshTokenRequest { refresh_token }` | 200 `TokenResponse` | 401 invalid/wrong-type/expired; 404 not found; 403 disabled |
+| `POST /auth/refresh` | `RefreshTokenRequest { refresh_token }` | 200 `AuthResponse` (tokens + `user`) | 401 invalid/wrong-type/expired; 404 not found; 403 disabled |
 | `GET /auth/verify-email?token=` | query param | 200 `{ "message": string }` | 400 invalid/expired; 404 not found |
 | `POST /auth/forgot-password` | `ForgotPasswordRequest { email }` | 200 `{ "message": string }` (always same) | — |
 | `POST /auth/reset-password` | `ResetPasswordRequest { token, new_password }` | 200 `{ "message": string }` | 400 invalid/expired token; 404 not found |
 
-`TokenResponse`: `{ access_token, refresh_token, token_type }` (no `user` object).
+`TokenResponse`: `{ access_token, refresh_token, token_type, user }` — the user object is included
+so a page reload can rebuild the session's identity (plan badge, guest restrictions) as well as its
+tokens.
 
 ## 4. Constraints
 
