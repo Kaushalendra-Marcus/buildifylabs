@@ -30,24 +30,8 @@ export function tablesFromSql(sql: string | null): string[] {
 export function deriveSources(output: PipelineOutput): DerivedSource[] {
   const sources: DerivedSource[] = [];
 
-  const rows = output.data_preview ?? [];
-  // An empty preview is no receipt: live-web answers carry `data_preview: []`
-  // by construction, and must not show a bogus "your data" source.
-  const hasReceipt = output.sql_query !== null || rows.length > 0;
-  if (hasReceipt) {
-    const tables = tablesFromSql(output.sql_query);
-    const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
-    const rowBit = `${rows.length} row${rows.length === 1 ? '' : 's'}`;
-    const colBit = columns.length > 0 ? ` · ${columns.slice(0, 4).join(', ')}` : '';
-    sources.push({
-      kind: 'your-data',
-      title: tables.length > 0 ? tables.join(', ') : 'Connected data',
-      subtitle: 'Your data',
-      detail: `${rowBit}${colBit}`,
-      url: null,
-    });
-  }
-
+  // The model cites web/document results from [1]. Keep the SQL receipt
+  // after those results so a mixed answer never shifts citation numbers.
   for (const web of output.web_sources ?? []) {
     // Titles only — the heading links out; raw redirect URLs and the
     // provider tag stay out of the card body.
@@ -63,6 +47,24 @@ export function deriveSources(output: PipelineOutput): DerivedSource[] {
       subtitle,
       detail: null,
       url: web.url || null,
+    });
+  }
+
+  const rows = output.data_preview ?? [];
+  // An empty preview is no receipt: live-web answers carry `data_preview: []`
+  // by construction, and must not show a bogus "your data" source.
+  const hasReceipt = output.sql_query !== null || rows.length > 0;
+  if (hasReceipt) {
+    const tables = tablesFromSql(output.sql_query);
+    const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+    const rowBit = `${rows.length} row${rows.length === 1 ? '' : 's'}`;
+    const colBit = columns.length > 0 ? ` · ${columns.slice(0, 4).join(', ')}` : '';
+    sources.push({
+      kind: 'your-data',
+      title: tables.length > 0 ? tables.join(', ') : 'Connected data',
+      subtitle: 'Your data',
+      detail: `${rowBit}${colBit}`,
+      url: null,
     });
   }
 

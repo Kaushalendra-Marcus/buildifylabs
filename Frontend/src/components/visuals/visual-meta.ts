@@ -12,8 +12,8 @@ import { formatCompactNumber } from '../../lib/format';
 
 const MAX_SUBTITLE_SERIES = 3;
 
-function finiteValues(values: number[]): number[] {
-  return values.filter((value) => Number.isFinite(value));
+function finiteValues(values: (number | null)[]): number[] {
+  return values.filter((value): value is number => Number.isFinite(value));
 }
 
 function signedPercent(value: number): string {
@@ -28,9 +28,8 @@ function graphTakeaway(props: GraphProps): string | null {
   if (labels.length === 0 || datasets.length === 0) return null;
 
   if (chart_type === 'pie') {
-    const values = (datasets[0]?.values ?? []).map((value) =>
-      Number.isFinite(value) ? value : 0,
-    );
+    const values = finiteValues(datasets[0].values);
+    if (values.length !== labels.length || values.some(value => value < 0)) return null;
     if (values.length < 2) return null;
     const total = values.reduce((sum, value) => sum + Math.max(0, value), 0);
     if (total <= 0) return null;
@@ -44,27 +43,22 @@ function graphTakeaway(props: GraphProps): string | null {
 
   if (chart_type === 'bar') {
     const series = datasets[0];
-    const values = (series?.values ?? []).map((value) =>
-      Number.isFinite(value) ? value : 0,
+    const points = series.values.flatMap((value, i) =>
+      value !== null && Number.isFinite(value) ? [{ label: labels[i], value }] : [],
     );
-    if (values.length < 2) return null;
-    const maxIndex = values.reduce(
-      (best, value, index) => (value > values[best] ? index : best),
-      0,
-    );
-    const minIndex = values.reduce(
-      (best, value, index) => (value < values[best] ? index : best),
-      0,
-    );
-    if (maxIndex === minIndex) return null;
+    if (points.length < 2) return null;
+    const high = points.reduce((a, b) => b.value > a.value ? b : a);
+    const low = points.reduce((a, b) => b.value < a.value ? b : a);
+    if (high.value === low.value) return null;
     const prefix = datasets.length > 1 ? `${series?.name ?? 'Series'}: ` : '';
-    return `${prefix}${labels[maxIndex] ?? 'Top'} leads at ${formatCompactNumber(values[maxIndex])}; ${labels[minIndex] ?? 'lowest'} is lowest at ${formatCompactNumber(values[minIndex])}.`;
+    return `${prefix}${high.label ?? 'Top'} leads at ${formatCompactNumber(high.value)}; ${low.label ?? 'lowest'} is lowest at ${formatCompactNumber(low.value)}.`;
   }
 
   // line / area — compare first and last plotted points per series.
   const moves = datasets
     .slice(0, MAX_SUBTITLE_SERIES)
     .map((dataset) => {
+      if (dataset.values[0] == null || dataset.values.at(-1) == null) return null;
       const values = finiteValues(dataset.values);
       if (values.length < 2) return null;
       const first = values[0];

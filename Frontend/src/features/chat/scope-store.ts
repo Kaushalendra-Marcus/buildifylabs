@@ -10,8 +10,9 @@
  * isn't available yet"). The composer shows a gating hint, never a silent
  * switch.
  */
+import { accountStorage } from '../../lib/account-storage';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type { SourceScope } from '../../types/chat';
 
 interface ScopeState {
@@ -25,6 +26,6 @@ export const useScopeStore = create<ScopeState>()(
       scope: 'own_data',
       setScope: (scope) => set({ scope }),
     }),
-    { name: 'buildifylabs.source-scope' },
+    { storage: createJSONStorage(() => accountStorage), name: 'buildifylabs.source-scope' },
   ),
 );

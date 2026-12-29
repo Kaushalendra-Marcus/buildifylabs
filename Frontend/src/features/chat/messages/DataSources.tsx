@@ -3,37 +3,34 @@
  *
  * Sources are DERIVED from fields the backend actually returns today — never
  * invented (see `./evidence`). Numbered 1-based so `AnswerProse` `[n]`
- * citations have a landing target (`#source-n`). Amber accent only.
+ * citations have a landing target (answer-specific anchors). Amber accent only.
  *
  * Citation/provenance mapping: prose citations are 1-based card numbers
- * (`[n]` → `#source-n`), while backend visual provenance uses 0-based
+ * (`[n]` → answer-specific anchors), while backend visual provenance uses 0-based
  * evidence ids (`web:<i>` / `doc:<i>` = index into `web_sources`,
  * `rows` = your-data receipt, `computed:forecast` = deterministic
  * projection). Each card carries its provenance id as `data-provenance-id`
  * so the two schemes resolve to the same card without renumbering either.
  */
-import { useState } from 'react';
 import { ChevronDown, ChevronRight, Database, FileText, Globe } from 'lucide-react';
 import type { PipelineOutput } from '../../../types/chat';
 import { deriveSources } from './evidence';
 
-export function DataSources({ output }: { output: PipelineOutput }) {
-  const [open, setOpen] = useState(false);
+export function DataSources({ output, sourceId, open, onToggle }: {
+  output: PipelineOutput;
+  sourceId: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const sources = deriveSources(output);
   if (sources.length === 0) return null;
 
   const yourDataCount = sources.filter((s) => s.kind === 'your-data').length;
   const yourDocumentsCount = sources.filter((s) => s.kind === 'your-documents').length;
   const liveWebCount = sources.length - yourDataCount - yourDocumentsCount;
-  // `deriveSources` emits the your-data receipt first (when present), then
-  // `web_sources` in order — so a web/doc card's 0-based provenance index is
-  // its card position minus the leading receipt offset.
-  const receiptOffset = yourDataCount > 0 ? 1 : 0;
-
   function provenanceIdFor(source: (typeof sources)[number], index: number): string {
     if (source.kind === 'your-data') return 'rows';
-    const webIndex = index - receiptOffset;
-    return source.kind === 'your-documents' ? `doc:${webIndex}` : `web:${webIndex}`;
+    return source.kind === 'your-documents' ? `doc:${index}` : `web:${index}`;
   }
 
   return (
@@ -42,7 +39,7 @@ export function DataSources({ output }: { output: PipelineOutput }) {
         type="button"
         className="evidence-toggle"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={onToggle}
       >
         {open ? (
           <ChevronDown size={13} aria-hidden="true" />
@@ -75,7 +72,7 @@ export function DataSources({ output }: { output: PipelineOutput }) {
           {sources.map((source, index) => (
             <li
               key={`${source.kind}-${index}`}
-              id={`source-${index + 1}`}
+              id={`${sourceId}source-${index + 1}`}
               className="source-card"
               data-provenance-id={provenanceIdFor(source, index)}
             >

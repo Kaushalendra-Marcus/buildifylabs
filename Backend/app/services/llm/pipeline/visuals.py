@@ -1,10 +1,13 @@
 """Deterministic visual builders (one per component). Split from langchain_pipeline.py; behavior unchanged."""
 
+from datetime import date
+import math
 import logging
 import re
 
 from typing import Any, Dict, Optional, Sequence
 
+from app.services.data.stats import is_measure, uses_mean
 from .models import VisualOutput
 from .prompts import CHART_INTENT_RE, COMPARISON_INTENT_RE, SENTIMENT_INTENT_RE, _NEGATIVE_WORDS, _POSITIVE_WORDS
 from .deps import compute_net_margins, decompose_comparison_query, figure_entity_label, figures_share_metric, is_comparison_query, validate_historical_coverage
@@ -577,6 +580,8 @@ def _fundamentals_comparison_visual(
 
 
 def _looks_like_date(value: Any) -> bool:
+    if isinstance(value, date):
+        return True
     if not isinstance(value, str) or not value.strip():
         return False
     text = value.strip().replace("Z", "+00:00")
@@ -590,7 +595,7 @@ def _looks_like_date(value: Any) -> bool:
 
 
 def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _column_roles(rows: Sequence[dict]) -> Dict[str, Any]:
@@ -610,7 +615,7 @@ def _column_roles(rows: Sequence[dict]) -> Dict[str, Any]:
         # A column stays numeric when numbers dominate: isolated
         # missing/non-numeric cells ("n/a") are skipped downstream, never
         # 0-filled, and must not demote the whole column to text.
-        if numeric_count >= 2 and numeric_count >= len(present) / 2:
+        if is_measure(column) and numeric_count >= 2 and numeric_count >= len(present) / 2:
             roles.setdefault("numeric", []).append(column)
         elif sum(1 for value in present if _looks_like_date(value)) >= max(
             2, int(0.6 * len(present))
@@ -627,6 +632,8 @@ def _visuals_from_rows(
     rows: Sequence[dict],
     computed_numbers: Optional[dict],
     preferred_visual: Optional[str] = None,
+    *,
+    query: str = "",
 ) -> list:
     """Deterministically synthesize visuals from real tool outputs (rows +
     code-computed stats). Every value comes from the supplied data - nothing
@@ -634,10 +641,23 @@ def _visuals_from_rows(
     (bar/line/pie/area/table/metric) is honored whenever the data supports it;
     otherwise the derivable default leads."""
     computed_numbers = computed_numbers or {}
+    if not rows:
+        return []
     sample = list(rows)[:_SYNTH_TABLE_MAX_ROWS]
     columns = list(sample[0].keys())[:_SYNTH_TABLE_MAX_COLS]
     roles = _column_roles(rows)
-    numeric = (roles.get("numeric") or [None])[0]
+    metrics = roles.get("numeric", [])
+    # A SELECT may include several measures. Respect an explicit column name
+    # (including "net profit" for net_profit) before falling back to SQL order.
+    question = " " + re.sub(r"[\W_]+", " ", (query or "").casefold()) + " "
+    named = [
+        column for column in metrics
+        if " " + re.sub(r"[\W_]+", " ", column.casefold()).strip() + " " in question
+    ]
+    numeric = named[0] if len(named) == 1 else next(iter(metrics), None)
+    mean = bool(numeric) and (
+        uses_mean(numeric) or bool(re.search(r"\b(?:average|avg|mean of)\b", question))
+    )
     parts: Dict[str, Any] = {"graph": None, "table": None, "metric": None}
     graph_basis: Optional[str] = None  # "date" | "category" | None
 
@@ -646,18 +666,22 @@ def _visuals_from_rows(
         # Missing/non-numeric points are OMITTED (label and value together),
         # never coerced to literal 0: zero and missing are semantically
         # different, and a 0 invents a data point the evidence never had.
-        labels: list = []
-        values: list = []
-        for row in sample:
-            cell = row.get(numeric)
-            if not _is_number(cell):
-                continue
-            labels.append(str(row.get(date_col)))
-            values.append(cell)
+        by_date: Dict[str, list] = {}
+        for row in rows:
+            cell, period = row.get(numeric), row.get(date_col)
+            if _is_number(cell) and _looks_like_date(period):
+                by_date.setdefault(str(period), []).append(cell)
+        labels = sorted(by_date)
+        values = [
+            math.fsum(by_date[label]) / (len(by_date[label]) if mean else 1)
+            for label in labels
+        ]
+        indices = _sample_indices(len(labels), _SYNTH_SERIES_MAX_POINTS)
+        labels, values = [labels[i] for i in indices], [values[i] for i in indices]
         if len(labels) >= 3:
             parts["graph"] = {
                 "visual_type": "graph",
-                "title": f"{numeric} over time",
+                "title": f"Average {numeric} over time" if mean else f"{numeric} over time",
                 "props": {
                     "chart_type": "line",
                     "labels": labels,
@@ -671,15 +695,10 @@ def _visuals_from_rows(
         # margin, average, median, rate, percent, ratio) must never be
         # summed. SUM only for additive totals; otherwise AVG (mean of the
         # bucket), recorded explicitly in the title.
-        _NON_ADDITIVE_RE = re.compile(
-            r"(price|margin|average|avg|median|rate|percent|pct|ratio|"
-            r"pe_ratio|p\/e|score|index)",
-            re.IGNORECASE,
-        )
-        _agg = "AVG" if _NON_ADDITIVE_RE.search(str(numeric)) else "SUM"
+        _agg = "AVG" if mean else "SUM"
         _bucket_vals: Dict[str, list] = {}
-        for row in sample:
-            key = str(row.get(category_col))
+        for row in rows:
+            key = str(row.get(category_col) or "Unspecified")
             value = row.get(numeric)
             # Non-numeric cells contribute nothing (never +0): a missing
             # value must not fabricate a zero-height bar or inflate totals.
@@ -691,7 +710,7 @@ def _visuals_from_rows(
             if not vals:
                 continue
             buckets[key] = (
-                round(sum(vals) / len(vals), 2) if _agg == "AVG" else vals[0] + sum(vals[1:])
+                math.fsum(vals) / len(vals) if _agg == "AVG" else math.fsum(vals)
             )
         if 2 <= len(buckets) <= 12:
             _title = f"{numeric} by {category_col}"
@@ -712,7 +731,11 @@ def _visuals_from_rows(
     # it (bar/line fit either series; pie needs categories, area needs dates).
     if parts["graph"] is not None and preferred_visual in ("bar", "line", "pie", "area"):
         allowed = {"bar", "line"}
-        allowed |= {"pie"} if graph_basis == "category" else set()
+        if (
+            graph_basis == "category" and not mean
+            and min(buckets.values()) >= 0 and max(buckets.values()) > 0
+        ):
+            allowed.add("pie")
         allowed |= {"area"} if graph_basis == "date" else set()
         if preferred_visual in allowed:
             parts["graph"]["props"]["chart_type"] = preferred_visual
@@ -724,15 +747,15 @@ def _visuals_from_rows(
 
     table = {
         "visual_type": "table",
-        "title": f"Results ({len(list(rows))} rows)",
+        "title": f"Results ({len(rows)} rows)" if len(rows) == len(sample) else f"Results (first {len(sample)} of {len(rows)} rows)",
         "props": {
             "columns": columns,
-            "values": [[str(row.get(col, "")) for col in columns] for row in sample],
+            "values": [["—" if row.get(col) is None else str(row[col]) for col in columns] for row in sample],
         },
     }
     parts["table"] = table
 
-    totals = computed_numbers.get("totals") or {}
+    totals = {} if mean else (computed_numbers.get("totals") or {})
     averages = computed_numbers.get("averages") or {}
     if numeric and (numeric in totals or numeric in averages):
         value = totals.get(numeric, averages.get(numeric))
@@ -743,7 +766,11 @@ def _visuals_from_rows(
             "direction": "flat",
         }
         growth = computed_numbers.get("growth_pct") or {}
-        if growth.get("metric") == numeric and growth.get("last_growth_pct") is not None:
+        if (
+            mean == uses_mean(numeric)
+            and growth.get("metric") == numeric
+            and growth.get("last_growth_pct") is not None
+        ):
             change = growth["last_growth_pct"]
             metric_props["change_pct"] = change
             metric_props["direction"] = (
@@ -774,6 +801,15 @@ def _visuals_from_rows(
     return visuals
 
 
+def _sample_indices(size: int, limit: int) -> list[int]:
+    """Preserve both endpoints, including the latest observation."""
+    if size <= limit:
+        return list(range(size))
+    if limit <= 1:
+        return [size - 1] if size and limit == 1 else []
+    return [round(i * (size - 1) / (limit - 1)) for i in range(limit)]
+
+
 def _align_series(
     series: list, max_points: int = _SYNTH_SERIES_MAX_POINTS
 ) -> tuple[list, list]:
@@ -796,14 +832,12 @@ def _align_series(
 
     def _key(label: Any) -> str:
         text = str(label)
-        for fmt in ("%Y-%m-%d", "%Y-%m-%dT%H:%M:%S", "%b %d", "%b %d, %Y", "%Y/%m/%d"):
+        for fmt in ("%b %d, %Y", "%Y/%m/%d", "%b %d"):
             try:
-                parsed = _datetime.strptime(
-                    text[: len(fmt)] if fmt.startswith("%b") else text[:10], fmt
-                )
                 if fmt == "%b %d":
+                    parsed = _datetime.strptime(text + " 2000", "%b %d %Y")
                     return f"--{parsed.month:02d}-{parsed.day:02d}"
-                return parsed.date().isoformat()
+                return _datetime.strptime(text, fmt).date().isoformat()
             except (ValueError, OverflowError):
                 continue
         try:
@@ -852,8 +886,7 @@ def _align_series(
                 # keep ISO labels and month-day series keep month-day labels.
                 display[key] = str(label)
     union.sort()
-    stride = max(1, len(union) // max_points)
-    keys = union[::stride]
+    keys = [union[i] for i in _sample_indices(len(union), max_points)]
     labels = [display[key] for key in keys]
     datasets = []
     for item, mapping in zip(series, per_series):

@@ -346,7 +346,7 @@ def ensure_visuals(
             )})
         if rows:
             try:
-                row_visuals = _visuals_from_rows(rows, computed_numbers, preferred_visual)
+                row_visuals = _visuals_from_rows(rows, computed_numbers, preferred_visual, query=query)
                 for visual in row_visuals:
                     if getattr(visual, "visual_type", "") == "graph":
                         continue
@@ -416,7 +416,7 @@ def ensure_visuals(
 
     if rows:
         chart_requested = bool(re.search(CHART_INTENT_RE, query, re.IGNORECASE))
-        synthesized = _visuals_from_rows(rows, computed_numbers, preferred_visual)
+        synthesized = _visuals_from_rows(rows, computed_numbers, preferred_visual, query=query)
         # Provenance for row visuals (own-data evidence, first-class stage).
         for visual in synthesized:
             try:

@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useChatStore } from './chat-store'
 
-const STORAGE_KEY = 'buildifylabs-chat'
+const STORAGE_KEY = 'buildifylabs-chat:test'
 
 function storedMessages(): Array<{ content?: string }> {
   const raw = localStorage.getItem(STORAGE_KEY)
@@ -18,7 +18,9 @@ function storedMessages(): Array<{ content?: string }> {
 }
 
 describe('chat thread persistence', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    const { selectAccount } = await import('../../lib/account-storage')
+    selectAccount('test')
     localStorage.clear()
     useChatStore.getState().clearChat()
   })
@@ -70,4 +72,19 @@ describe('chat thread persistence', () => {
 
     expect(storedMessages().at(-1)).toMatchObject({ conversationId: activeId })
   })
+})
+
+it('keeps the 20 most recently used threads after reload', async () => {
+  const { selectAccount } = await import('../../lib/account-storage')
+  selectAccount('recency')
+  useChatStore.getState().clearChat()
+  for (let i = 1; i <= 21; i++) {
+    useChatStore.getState().newChat()
+    useChatStore.getState().addUserMessage('Question ' + i)
+  }
+  await useChatStore.persist.rehydrate()
+  const titles = useChatStore.getState().conversations.map(c => c.title)
+  expect(titles).toHaveLength(20)
+  expect(titles).toContain('Question 21')
+  expect(titles).not.toContain('Question 1')
 })

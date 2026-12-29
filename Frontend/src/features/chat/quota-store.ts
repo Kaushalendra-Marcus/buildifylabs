@@ -11,8 +11,9 @@
  *   - a 429 window response  → `applyWindowExhausted()`
  *   - a 429 lifetime response → `applyLifetimeExhausted()`
  */
+import { accountStorage } from '../../lib/account-storage';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
 export const WINDOW_QUESTIONS_LIMIT = 100;  // Increased from 4 for testing
 export const WINDOW_HOURS = 6;
@@ -64,6 +65,6 @@ export const useQuotaStore = create<QuotaState>()(
 
       reset: () => set({ questionsInWindow: 0, windowStartedAt: null, questionsLifetime: 0 }),
     }),
-    { name: 'buildifylabs.quota' },
+    { storage: createJSONStorage(() => accountStorage), name: 'buildifylabs.quota' },
   ),
 );

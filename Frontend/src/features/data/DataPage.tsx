@@ -1,3 +1,4 @@
+import { sessionGuard } from '../../lib/account-storage';
 /**
  * DataPage — the Datasets page (`/app/data`). Same live seam as the
  * UploadPopover (listFiles/uploadFile) but as a full page: file table with
@@ -71,7 +72,9 @@ export function DataPage() {
       setUploading(true);
       setError(null);
       try {
+        const active = sessionGuard();
         const created = await uploadFile(file);
+        if (!active()) return;
         useChatStore.getState().setActiveFileName(created.file_name);
         useChatStore.getState().setHasData(true);
         setFiles(await listFiles());
@@ -113,8 +116,11 @@ export function DataPage() {
     setActing(true);
     setError(null);
     try {
+      const active = sessionGuard();
       await deleteFile(id);
+      if (!active()) return;
       const remaining = await listFiles();
+      if (!active()) return;
       setFiles(remaining);
       if (remaining.length === 0) {
         useChatStore.getState().setHasData(false);

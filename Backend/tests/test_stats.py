@@ -168,3 +168,21 @@ class TestComputeForecast:
         assert is_forecast_query("predict sales going forward")
         assert is_forecast_query("project revenue for next quarter")
         assert not is_forecast_query("what was revenue last month")
+
+def test_undefined_latest_growth_never_reuses_older_percentage():
+    for base in (0, None):
+        stats = compute_statistics([
+            {"date": f"2026-01-0{i}", "sales": v}
+            for i, v in enumerate([5, 10, base, 20], 1)
+        ])
+        assert stats["growth_pct"]["last_growth_pct"] is None
+
+
+def test_price_growth_uses_daily_means_and_ignores_identifiers():
+    stats = compute_statistics([
+        {"item_id": 1, "date": "2026-01-01", "price": 10},
+        {"item_id": 2, "date": "2026-01-01", "price": 30},
+        {"item_id": 3, "date": "2026-01-02", "price": 30},
+    ])
+    assert stats["totals"] == {}
+    assert stats["growth_pct"]["last_growth_pct"] == 50

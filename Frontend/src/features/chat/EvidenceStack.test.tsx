@@ -14,7 +14,7 @@ import type { PipelineOutput } from '../../types/chat'
 
 function makeOutput(overrides: Partial<PipelineOutput> = {}): PipelineOutput {
   return {
-    answer: 'Gross margin held steady at 71.3% [1] after the migration [2].',
+    answer: 'Gross margin held steady at 71.3% [1] after the migration.',
     visuals: [],
     insights: [],
     summary: '',
@@ -53,13 +53,11 @@ describe('Evidence stack — sources, citations, process', () => {
     render(<MessageStream />)
 
     const cites = screen.getAllByRole('link', { name: /Source \d/ })
-    expect(cites).toHaveLength(2)
-    expect(cites[0]).toHaveAttribute('href', '#source-1')
+    expect(cites).toHaveLength(1)
+    const target = cites[0].getAttribute('href')!.slice(1)
 
-    // Expanding sources reveals the numbered landing targets.
-    await user.click(screen.getByRole('button', { name: /2 sources/ }))
-    expect(document.getElementById('source-1')).toBeInTheDocument()
-    expect(document.getElementById('source-2')).toBeInTheDocument()
+    await user.click(cites[0])
+    expect(document.getElementById(target)).toHaveTextContent('Infrastructure cost breakdown')
   })
 
   it('shows the sources line with a your-data badge and derived table names', async () => {
@@ -113,11 +111,11 @@ describe('Evidence stack — sources, citations, process', () => {
     await user.click(screen.getByRole('button', { name: /2 sources/ }))
     // your-data receipt traces to `rows`; the first web source to `web:0`
     // (0-based backend provenance vs 1-based `#source-n` citations).
-    expect(document.getElementById('source-1')).toHaveAttribute(
+    expect(document.querySelector('.source-card:last-child')).toHaveAttribute(
       'data-provenance-id',
       'rows',
     )
-    expect(document.getElementById('source-2')).toHaveAttribute(
+    expect(document.querySelector('.source-card:first-child')).toHaveAttribute(
       'data-provenance-id',
       'web:0',
     )
@@ -218,4 +216,22 @@ describe('HistoryRail — grouped threads', () => {
     await user.click(screen.getByText('question in A'))
     expect(useChatStore.getState().activeConversationId).toBe(conversationA)
   })
+})
+
+it('opens the cited source for the correct answer and formats lists', async () => {
+  const user = userEvent.setup()
+  for (const name of ['First', 'Second']) {
+    useChatStore.getState().addAssistantMessage(makeOutput({
+      answer: '## Findings\n- **Sales** rose [1]\n- Costs held steady',
+      web_sources: [{ ...makeOutput().web_sources![0], title: name }],
+    }))
+  }
+  render(<MessageStream />)
+  expect(screen.getAllByRole('heading', { name: 'Findings' })).toHaveLength(2)
+  expect(screen.getAllByRole('listitem')).toHaveLength(4)
+  const links = screen.getAllByRole('link', { name: 'Source 1' })
+  expect(links[0].getAttribute('href')).not.toBe(links[1].getAttribute('href'))
+  await user.click(links[1])
+  expect(screen.getByText('Second')).toBeInTheDocument()
+  expect(screen.queryByText('First')).not.toBeInTheDocument()
 })

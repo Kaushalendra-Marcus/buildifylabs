@@ -124,14 +124,14 @@ const LINE_CURSOR = {
   strokeDasharray: '4 4',
 };
 
-type Row = Record<string, string | number>;
+type Row = Record<string, string | number | null>;
 
 function buildRows(props: GraphProps): Row[] {
   return props.labels.map((label, index) => {
     const row: Row = { label };
     for (const dataset of props.datasets) {
       const value = dataset.values[index];
-      row[dataset.name] = Number.isFinite(value) ? value : 0;
+      row[dataset.name] = Number.isFinite(value) ? value : null;
     }
     return row;
   });

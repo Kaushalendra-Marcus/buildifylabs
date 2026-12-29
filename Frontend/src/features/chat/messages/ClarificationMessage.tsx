@@ -1,3 +1,5 @@
+import { sessionGuard } from '../../../lib/account-storage';
+import { documentFilter } from '../doc-filter-store';
 /**
  * ClarificationMessage (specs/14 §4.3) — visually distinct from the answer:
  * accent left edge, the `question`, and `options[]` as tappable pill buttons.
@@ -20,7 +22,11 @@ import { renderInlineMarkdown } from './inline-markdown';
 import { stripPriorOptionAnswer } from './clarification-thread';
 
 export function ClarificationMessage({ output }: { output: PipelineOutput }) {
-  const messages = useChatStore((state) => state.messages);
+  const history = useChatStore((state) => state.messages);
+  const index = history.findIndex(msg => msg.role === 'assistant' && msg.output === output);
+  const messages = index < 0 ? [] : history.slice(0, index).filter(
+    msg => msg.conversationId === history[index].conversationId,
+  );
   const addUserMessage = useChatStore((state) => state.addUserMessage);
   const addAssistantMessage = useChatStore((state) => state.addAssistantMessage);
   const addSystemNotice = useChatStore((state) => state.addSystemNotice);
@@ -71,6 +77,7 @@ export function ClarificationMessage({ output }: { output: PipelineOutput }) {
     const base = stripPriorOptionAnswer(originalUserMessage, priorOptions);
     const followUp = base ? `${base} - ${answer}` : answer;
     addUserMessage(followUp);
+    const active = sessionGuard();
     const conversationId = useChatStore.getState().activeConversationId;
     setPending('thinking');
 
@@ -78,11 +85,14 @@ export function ClarificationMessage({ output }: { output: PipelineOutput }) {
       const response = await sendQuery({
         query: followUp,
         source_scope: scope,
+        ...documentFilter(scope),
         thread_id: conversationId ?? undefined,
       });
+      if (!active()) return;
       useQuotaStore.getState().recordQuestion();
       addAssistantMessage(response, conversationId);
     } catch (caught) {
+      if (!active()) return;
       if (isQuotaError(caught)) {
         if (caught.body.contact_form) {
           useQuotaStore.getState().applyLifetimeExhausted();
@@ -101,7 +111,7 @@ export function ClarificationMessage({ output }: { output: PipelineOutput }) {
         addSystemNotice('error', null, getErrorMessage(caught), conversationId);
       }
     } finally {
-      setPending(null);
+      if (active()) setPending(null);
     }
   };
 

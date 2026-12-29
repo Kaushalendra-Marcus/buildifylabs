@@ -10,8 +10,9 @@
  *   6. TrustFooter — ALWAYS visible: show-the-query | confidence | flag
  *   7. News-context row — only when `news_context` is non-empty
  */
+import { SourceContext } from '../../../components/source-context';
 import { Newspaper } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { PipelineOutput } from '../../../types/chat';
 import { AssistantIdentity } from './AssistantIdentity';
 import { AnswerProse } from './AnswerProse';
@@ -33,7 +34,9 @@ export function AssistantAnswer({
   answeredAt?: number;
   conversationId?: string;
 }) {
-  const sourceCount = deriveSources(output).length;
+  const sourceId = useId();
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const sourceCount = output.web_sources?.length || deriveSources(output).length;
   // Scope-downgrade disclosure: the backend records the kill-switch fallback
   // in research_state — surface it in the trust footer, never silently.
   const scopeDowngraded = output.research_state?.scope_downgraded === true;
@@ -48,11 +51,12 @@ export function AssistantAnswer({
   return (
     <div className="message message--assistant-answer">
       <AssistantIdentity />
-      <AnswerProse answer={output.answer} sourceCount={sourceCount} />
+      <SourceContext.Provider value={{ id: sourceId, count: sourceCount, open: () => setSourcesOpen(true) }}>
+        <AnswerProse answer={output.answer} />
+        <VisualCardsGrid visuals={output.visuals} />
+      </SourceContext.Provider>
 
-      <VisualCardsGrid visuals={output.visuals} />
-
-      <DataSources output={output} />
+      <DataSources output={output} sourceId={sourceId} open={sourcesOpen} onToggle={() => setSourcesOpen(!sourcesOpen)} />
       <ProcessTrace output={output} />
 
       <InsightsStrip

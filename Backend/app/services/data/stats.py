@@ -18,10 +18,24 @@ reproducible numbers, not sophisticated modeling (forecasting/what-ifs are B6).
   quantity-unaffected assumption for the LLM to narrate verbatim.
 """
 
+import math
 import re
 from typing import List, Optional
 
 import pandas as pd
+
+
+def is_measure(column: str) -> bool:
+    return column.lower() != "id" and not column.lower().endswith("_id")
+
+
+def uses_mean(column: str) -> bool:
+    # Prices, percentages and rates are not additive across observations.
+    words = re.sub(r"([a-z])([A-Z])", r"\1 \2", column).replace("_", " ")
+    return bool(re.search(
+        r"\b(?:prices?|margins?|average|avg|median|rates?|percent(?:age)?|pct|ratios?|p/e|scores?|index)\b|%",
+        words, re.IGNORECASE,
+    ))
 
 
 def compute_statistics(rows: List[dict]) -> dict:
@@ -35,11 +49,12 @@ def compute_statistics(rows: List[dict]) -> dict:
         return result
 
     df = _to_frame(rows)
-    numeric = [c for c in df.columns if _is_numeric(df[c]) and c.lower() != "id"]
+    numeric = [c for c in df.columns if _is_numeric(df[c]) and is_measure(c)]
 
     if numeric:
         result["averages"] = {c: _round(df[c].mean()) for c in numeric}
-        result["totals"] = {c: _round(df[c].sum()) for c in numeric}
+        additive = [c for c in numeric if not uses_mean(c)]
+        result["totals"] = {c: _round(df[c].sum(min_count=1)) for c in additive}
         result["mins"] = {c: _round(df[c].min()) for c in numeric}
         result["maxs"] = {c: _round(df[c].max()) for c in numeric}
 
@@ -47,7 +62,7 @@ def compute_statistics(rows: List[dict]) -> dict:
         if growth:
             result["growth_pct"] = growth
 
-        ratios = _pairwise_totals_ratio(df, numeric)
+        ratios = _pairwise_totals_ratio(df, additive)
         if ratios:
             result["ratios"] = ratios
 
@@ -82,7 +97,7 @@ def _coerce_date_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _is_numeric(series: pd.Series) -> bool:
-    return pd.api.types.is_numeric_dtype(series)
+    return pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series)
 
 
 def _round(value) -> float | None:
@@ -90,7 +105,7 @@ def _round(value) -> float | None:
         value = float(value)
     except (TypeError, ValueError):
         return None
-    if value != value:  # NaN
+    if not math.isfinite(value):
         return None
     return round(value, 2)
 
@@ -108,12 +123,14 @@ def _growth_period_over_period(df: pd.DataFrame, numeric: List[str]) -> dict | N
         return None
     date_col, metric = date_cols[0], numeric[0]
 
-    series = df.sort_values(date_col).groupby(df[date_col])[metric].sum()
+    groups = df.groupby(date_col, sort=True)[metric]
+    series = groups.mean() if uses_mean(metric) else groups.sum(min_count=1)
     values = [float(v) for v in series.tolist()]
     if len(values) < 2:
         return None
 
     changes = []
+    latest = None
     for i in range(1, len(values)):
         prior, current = values[i - 1], values[i]
         # Explicit zero-base handling: 0 prior -> undefined (skipped), never
@@ -129,7 +146,10 @@ def _growth_period_over_period(df: pd.DataFrame, numeric: List[str]) -> dict | N
                 continue
             if prior_f == 0:
                 continue
-            changes.append(round((cur_f - prior_f) / abs(prior_f) * 100, 2))
+            change = round((cur_f - prior_f) / abs(prior_f) * 100, 2)
+            changes.append(change)
+            if i == len(values) - 1:
+                latest = change
         except (TypeError, ValueError):
             continue
     if not changes:
@@ -138,9 +158,9 @@ def _growth_period_over_period(df: pd.DataFrame, numeric: List[str]) -> dict | N
     return {
         "metric": metric,
         "periods": len(values),
-        "earliest_total": round(values[0], 2),
-        "latest_total": round(values[-1], 2),
-        "last_growth_pct": changes[-1],
+        "earliest_total": _round(values[0]),
+        "latest_total": _round(values[-1]),
+        "last_growth_pct": latest,
         "avg_growth_pct": round(sum(changes) / len(changes), 2),
     }
 
@@ -566,7 +586,6 @@ def is_forecast_query(text: str) -> bool:
     """Deterministic detector, same style as is_what_if_query — a regex over
     forward-looking phrasing ('forecast', 'project', 'predict', 'next
     month/quarter/year', 'going forward')."""
-    import re
     return bool(re.search(
         r"\b(forecast|project(?:ion|ed)?|predict\w*|next (week|month|quarter|year)|going forward)\b",
         text or "", re.IGNORECASE,
@@ -592,7 +611,7 @@ def infer_forecast_columns(rows: list[dict]) -> tuple:
     date_cols = [
         c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])
     ]
-    numeric = [c for c in df.columns if _is_numeric(df[c]) and c.lower() != "id"]
+    numeric = [c for c in df.columns if _is_numeric(df[c]) and is_measure(c)]
     if not date_cols or len(numeric) != 1:
         return None, None
     return date_cols[0], numeric[0]

@@ -96,3 +96,42 @@ describe('useTokenRefresh', () => {
     expect(localStorage.getItem(REFRESH_KEY)).toBeNull()
   })
 })
+
+it('schedules a rotation after a fresh login and stops on logout', async () => {
+  const { act } = await import('@testing-library/react')
+  vi.useFakeTimers()
+  try {
+    localStorage.clear()
+    useAuthStore.getState().signOut()
+    vi.mocked(authApi.refresh).mockClear().mockResolvedValue(refreshed)
+    const hook = renderHook(() => useTokenRefresh())
+    act(() => useAuthStore.getState().setSession(refreshed))
+    await act(async () => vi.advanceTimersByTimeAsync(59 * 60_000))
+    expect(authApi.refresh).toHaveBeenCalledTimes(1)
+    act(() => useAuthStore.getState().signOut())
+    await act(async () => vi.advanceTimersByTimeAsync(60 * 60_000))
+    expect(authApi.refresh).toHaveBeenCalledTimes(1)
+    hook.unmount()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('isolates browser history and ignores late responses after account switches', async () => {
+  const { useChatStore: chat } = await import('../features/chat/chat-store')
+  const { sessionGuard } = await import('../lib/account-storage')
+  localStorage.clear()
+  const auth = useAuthStore.getState()
+  auth.signOut()
+  auth.setSession(refreshed)
+  chat.getState().addUserMessage('private')
+  const active = sessionGuard()
+  auth.signOut()
+  expect(chat.getState().messages).toEqual([])
+  auth.setSession({ ...refreshed, user: { ...refreshed.user, id: 'another' } })
+  expect(active()).toBe(false)
+  expect(chat.getState().messages).toEqual([])
+  auth.setSession(refreshed)
+  expect(chat.getState().messages).toMatchObject([{ content: 'private' }])
+  auth.signOut()
+})

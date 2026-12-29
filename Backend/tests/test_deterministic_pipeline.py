@@ -944,3 +944,44 @@ class TestDocumentIdentityNeverReasked:
         prompt = build_prompt("q", [{"revenue": 1}], source_scope="own_data")
         assert "Your uploaded documents in evidence: none." in prompt
         assert "NEVER ask the user for the title" not in prompt
+
+
+def test_chart_uses_all_rows_and_table_labels_preview():
+    rows = [{"region": "East", "sales": 5}] * 13 + [{"region": "West", "sales": 3}]
+    graph, table = _visuals_from_rows(rows, {})
+    assert graph.props["datasets"][0]["values"] == [65, 3]
+    assert len(table.props["values"]) == 12
+    assert "12 of 14" in table.title
+
+
+def test_date_chart_aggregates_repeated_dates_in_order():
+    rows = [
+        {"date": f"2026-01-0{day}", "sales": sales}
+        for day, sales in [(3, 8), (1, 2), (2, 6), (1, 3)]
+    ]
+    graph = _visuals_from_rows(rows, {})[0]
+    assert graph.props["datasets"][0]["values"] == [5, 6, 8]
+
+
+def test_alignment_includes_latest_date_and_distinct_years():
+    labels, values = _align_series([{
+        "entity": "Example", "labels": ["Jan 01, 2024", "Jan 01, 2025", "Feb 01, 2025", "Mar 01, 2025"],
+        "values": [1, 2, 3, 4],
+    }], max_points=2)
+    assert labels == ["Jan 01, 2024", "Mar 01, 2025"]
+    assert values[0]["values"] == [1, 4]
+
+
+def test_explicit_average_uses_the_requested_measure_in_chart_and_metric():
+    rows = [
+        {"region": "East", "sales": 200, "net_profit": 12},
+        {"region": "East", "sales": 300, "net_profit": 18},
+        {"region": "West", "sales": 400, "net_profit": 30},
+    ]
+    graph, _, metric = _visuals_from_rows(
+        rows, {"totals": {"net_profit": 60}, "averages": {"net_profit": 20}},
+        query="Chart average net profit by region",
+    )
+    assert graph.props["datasets"][0]["values"] == [15, 30]
+    assert metric.props["value"] == 20
+    assert metric.props["label"] == "Average net_profit"

@@ -6,11 +6,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const STORAGE_KEY = 'buildifylabs-chat'
+const STORAGE_KEY = 'buildifylabs-chat:test'
 
 describe('chat conversation ids across reloads', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules()
+    const { selectAccount } = await import('../../lib/account-storage')
+    selectAccount('test')
     localStorage.clear()
   })
 

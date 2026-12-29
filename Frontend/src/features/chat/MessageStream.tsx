@@ -58,7 +58,7 @@ export function MessageStream() {
           >
             <AssistantIdentity />
             {/* sourceCount 0: mid-stream citations stay plain text, never dead links. */}
-            <AnswerProse answer={streamingText} sourceCount={0} />
+            <AnswerProse answer={streamingText} />
             <span className="streaming-cursor" aria-hidden="true" />
           </div>
         )}

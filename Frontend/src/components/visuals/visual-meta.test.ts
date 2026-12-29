@@ -125,3 +125,13 @@ describe('visualTypeLabel', () => {
     expect(visualTypeLabel('status')).toBe('Status');
   });
 });
+
+it('does not rank missing observations as zero', () => {
+  const subtitle = visualSubtitle(graph({
+    chart_type: 'bar',
+    labels: ['Missing', 'A', 'B'],
+    datasets: [{ name: 'Sales', values: [null, 20, 10] }],
+  }));
+  expect(subtitle).toContain('B is lowest at 10');
+  expect(subtitle).not.toContain('Missing');
+});

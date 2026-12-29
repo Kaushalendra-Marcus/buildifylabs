@@ -1,3 +1,5 @@
+import { sessionGuard } from '../../../lib/account-storage';
+import { documentFilter } from '../doc-filter-store';
 /**
  * FollowUpChips — tap-to-ask follow-up questions under a normal answer.
  *
@@ -24,6 +26,7 @@ export function FollowUpChips({ followups }: { followups: string[] }) {
 
   const handleFollowUp = async (question: string) => {
     addUserMessage(question);
+    const active = sessionGuard();
     const conversationId = useChatStore.getState().activeConversationId;
     setPending('thinking');
 
@@ -31,11 +34,14 @@ export function FollowUpChips({ followups }: { followups: string[] }) {
       const response = await sendQuery({
         query: question,
         source_scope: scope,
+        ...documentFilter(scope),
         thread_id: conversationId ?? undefined,
       });
+      if (!active()) return;
       useQuotaStore.getState().recordQuestion();
       addAssistantMessage(response, conversationId);
     } catch (caught) {
+      if (!active()) return;
       if (isQuotaError(caught)) {
         if (caught.body.contact_form) {
           useQuotaStore.getState().applyLifetimeExhausted();
@@ -54,7 +60,7 @@ export function FollowUpChips({ followups }: { followups: string[] }) {
         addSystemNotice('error', null, getErrorMessage(caught), conversationId);
       }
     } finally {
-      setPending(null);
+      if (active()) setPending(null);
     }
   };
 

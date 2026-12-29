@@ -1,3 +1,4 @@
+import { sessionGuard } from './../../lib/account-storage';
 /**
  * Composer (F5, specs/14 §5) — the composer region pinned to the foot of the
  * message stream column. Delivers all five §5 controls:
@@ -26,7 +27,7 @@ import type { SourceScope } from '../../types/chat';
 import { useChatStore, type PendingKind } from './chat-store';
 import { useScopeStore } from './scope-store';
 import { ScopePopover } from './ScopePopover';
-import { useDocFilterStore } from './doc-filter-store';
+import { documentFilter } from './doc-filter-store';
 import { DocumentPicker } from './DocumentPicker';
 import { WINDOW_MS, useQuotaStore } from './quota-store';
 import { QuotaChip } from './QuotaChip';
@@ -113,17 +114,18 @@ export function Composer() {
     useChatStore
       .getState()
       .addUserMessage(text, useChatStore.getState().activeFileName);
+    const active = sessionGuard();
     const conversationId = useChatStore.getState().activeConversationId;
 
     try {
       if (scope === 'live_web') {
         window.setTimeout(() => {
-          if (useChatStore.getState().pending === 'searching') {
+          if (active() && useChatStore.getState().pending === 'searching') {
             useChatStore.getState().setPending('judging');
           }
         }, 700);
         window.setTimeout(() => {
-          if (useChatStore.getState().pending === 'judging') {
+          if (active() && useChatStore.getState().pending === 'judging') {
             useChatStore.getState().setPending('thinking');
           }
         }, 1400);
@@ -133,19 +135,16 @@ export function Composer() {
           query: text,
           source_scope: scope,
           thread_id: conversationId ?? undefined,
-          // Document picker: only for scopes with document evidence, and
-          // only when the user actually picked files (empty = all PDFs).
-          ...((scope === 'own_data' || scope === 'both') &&
-          useDocFilterStore.getState().selectedFileIds.length > 0
-            ? { file_ids: useDocFilterStore.getState().selectedFileIds }
-            : {}),
+          ...documentFilter(scope),
         },
-        (stage) => useChatStore.getState().setPendingStage(stage),
-        (delta) => useChatStore.getState().appendStreamingText(delta),
+        (stage) => active() && useChatStore.getState().setPendingStage(stage),
+        (delta) => active() && useChatStore.getState().appendStreamingText(delta),
       );
+      if (!active()) return;
       useQuotaStore.getState().recordQuestion();
       useChatStore.getState().addAssistantMessage(output, conversationId);
     } catch (caught) {
+      if (!active()) return;
       if (isQuotaError(caught)) {
         if (caught.body.contact_form) {
           useQuotaStore.getState().applyLifetimeExhausted();
@@ -167,8 +166,10 @@ export function Composer() {
       }
     } finally {
       // The full result (or a notice) replaces the live prose — never show both.
-      useChatStore.getState().clearStreamingText();
-      useChatStore.getState().setPending(null);
+      if (active()) {
+        useChatStore.getState().clearStreamingText();
+        useChatStore.getState().setPending(null);
+      }
     }
   }
 

@@ -21,6 +21,7 @@
  * `pending` (the in-flight indicator during send; `cold-start` only on a
  * session's first request, §5.7, otherwise `thinking` — F6 renders it).
  */
+import { accountStorage } from '../../lib/account-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { PipelineOutput } from '../../types/chat';
@@ -280,7 +281,7 @@ addUserMessage: (content, fileName = null) =>
       // long thread with 50-row previews cannot blow the 5MB quota.
       name: 'buildifylabs-chat',
       version: 2,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => accountStorage),
       // v1 → v2: messages gain `conversationId`. Pre-upgrade persisted
       // messages without it are stamped with the first conversation's id
       // (best-effort, avoids losing history on upgrade).
@@ -302,7 +303,7 @@ addUserMessage: (content, fileName = null) =>
       },
       partialize: (state) => ({
         messages: state.messages.slice(-50),
-        conversations: state.conversations.slice(-20),
+        conversations: [...state.conversations].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 20),
         activeConversationId: state.activeConversationId,
         hasData: state.hasData,
       }),

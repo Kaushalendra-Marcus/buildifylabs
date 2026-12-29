@@ -1,3 +1,4 @@
+import { sessionGuard } from '../../lib/account-storage';
 /**
  * UploadPopover (F5, specs/14 §5.3 / specs/04) — the small popover opened by
  * the composer's upload button (which is ABSENT for `guest` plans, never shown
@@ -52,7 +53,9 @@ export function UploadPopover({ onClose }: { onClose: () => void }) {
       setUploading(true);
       setError(null);
       try {
+        const active = sessionGuard();
         const created = await uploadFile(file);
+        if (!active()) return;
         // The most recent upload names the chip on the next user bubble, and
         // the user now has data (F6: no-data messaging / empty-thread invite).
         useChatStore.getState().setActiveFileName(created.file_name);

@@ -18,7 +18,7 @@
  */
 import { Analytics } from '@vercel/analytics/react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthLayout } from './features/auth/AuthLayout';
 import { ForgotPasswordScreen } from './features/auth/ForgotPasswordScreen';
@@ -27,16 +27,21 @@ import { RequireAuth, RequireGuest } from './features/auth/route-guards';
 import { SigninScreen } from './features/auth/SigninScreen';
 import { SignupScreen } from './features/auth/SignupScreen';
 import { VerifyEmailScreen } from './features/auth/VerifyEmailScreen';
-import { ActivityPage } from './features/activity/ActivityPage';
-import { ChatWorkspace } from './features/chat/ChatWorkspace';
-import { DataPage } from './features/data/DataPage';
 import { LandingPage } from './features/landing/LandingPage';
-import { OverviewPage } from './features/overview/OverviewPage';
-import { ReportsPage } from './features/reports/ReportsPage';
 import { AppShell } from './features/shell/AppShell';
 import { useTokenRefresh } from './hooks/useTokenRefresh';
 import { initAnalytics, trackPageview } from './lib/analytics';
 import { applyTheme, useThemeStore } from './lib/theme-store';
+
+const ChatWorkspace = lazy(() => import('./features/chat/ChatWorkspace').then(m => ({ default: m.ChatWorkspace })));
+
+const ReportsPage = lazy(() => import('./features/reports/ReportsPage').then(m => ({ default: m.ReportsPage })));
+
+const OverviewPage = lazy(() => import('./features/overview/OverviewPage').then(m => ({ default: m.OverviewPage })));
+
+const ActivityPage = lazy(() => import('./features/activity/ActivityPage').then(m => ({ default: m.ActivityPage })));
+
+const DataPage = lazy(() => import('./features/data/DataPage').then(m => ({ default: m.DataPage })));
 
 /**
  * SPA page views for analytics. GA4 is a no-op unless
@@ -98,7 +103,9 @@ export default function App() {
     <BrowserRouter>
       <RouteTracker />
       <ErrorBoundary>
-        <AppRoutes />
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          <AppRoutes />
+        </Suspense>
       </ErrorBoundary>
     </BrowserRouter>
   );

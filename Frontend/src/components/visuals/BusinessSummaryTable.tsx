@@ -9,6 +9,7 @@
  *   wrapped event), the design that worked before.
  * - anything else         → generic table with numeric right-alignment.
  */
+import { Citation } from '../Citation';
 import { CalendarDays } from 'lucide-react';
 import type { TableProps } from '../../lib/schemas/visuals';
 
@@ -110,13 +111,7 @@ function TimelineList({ values }: { values: (string | number)[][] }) {
               <p className="visual-timeline__event">
                 {cleanProse(text)}
                 {ref !== null && (
-                  <a
-                    className="answer-cite"
-                    href={`#source-${ref}`}
-                    aria-label={`Source ${ref}`}
-                  >
-                    {ref}
-                  </a>
+                  <Citation index={Number(ref)} />
                 )}
               </p>
             </div>
@@ -219,13 +214,7 @@ export function BusinessSummaryTable({ props }: { props: TableProps }) {
                     <td key={cellIndex} className="visual-table__prose">
                       {cleanProse(text)}
                       {ref !== null && (
-                        <a
-                          className="answer-cite"
-                          href={`#source-${ref}`}
-                          aria-label={`Source ${ref}`}
-                        >
-                          {ref}
-                        </a>
+                        <Citation index={Number(ref)} />
                       )}
                     </td>
                   );

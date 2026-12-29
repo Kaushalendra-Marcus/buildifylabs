@@ -3,8 +3,9 @@
  * Frontend-only v1 (zustand persist, same pattern as chat-store): no backend
  * change needed. A future backend can mirror these off `query_log_id`.
  */
+import { accountStorage } from '../../lib/account-storage';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type { PipelineOutput } from '../../types/chat';
 
 export interface PinnedReport {
@@ -79,6 +80,7 @@ export const useReportsStore = create<ReportsState>()(
     {
       name: 'buildifylabs-reports',
       version: 1,
+      storage: createJSONStorage(() => accountStorage),
       partialize: (state) => ({ reports: state.reports.slice(0, 50) }),
     },
   ),

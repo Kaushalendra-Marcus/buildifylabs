@@ -6,8 +6,9 @@
  * never silently. Stale ids (deleted files) are pruned when the file list
  * loads.
  */
+import { accountStorage } from '../../lib/account-storage';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
 interface DocFilterState {
   selectedFileIds: string[];
@@ -32,6 +33,11 @@ export const useDocFilterStore = create<DocFilterState>()(
           selectedFileIds: state.selectedFileIds.filter((id) => existingIds.includes(id)),
         })),
     }),
-    { name: 'buildifylabs.doc-filter' },
+    { storage: createJSONStorage(() => accountStorage), name: 'buildifylabs.doc-filter' },
   ),
 );
+
+export function documentFilter(scope: import('../../types/chat').SourceScope) {
+  const ids = useDocFilterStore.getState().selectedFileIds;
+  return scope !== 'live_web' && ids.length ? { file_ids: ids } : {};
+}

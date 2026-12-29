@@ -47,12 +47,13 @@ function refreshOnce(token: string): Promise<TokenResponse> {
 }
 
 export function useTokenRefresh(): void {
+  const accessToken = useAuthStore((state) => state.accessToken);
   useEffect(() => {
     let cancelled = false;
 
     const refreshToken = tokenStorage.getRefreshToken();
     if (!refreshToken) {
-      useAuthStore.getState().setStatus('unauthenticated');
+      if (!accessToken) useAuthStore.getState().setStatus('unauthenticated');
       return;
     }
 
@@ -63,15 +64,19 @@ export function useTokenRefresh(): void {
       // days after the ORIGINAL login even though a fresh token was stored.
       const current = tokenStorage.getRefreshToken();
       if (!current) {
-        if (!cancelled) useAuthStore.getState().setStatus('unauthenticated');
+        if (!cancelled) useAuthStore.getState().signOut();
         return;
       }
 
       try {
         const res = await refreshOnce(current);
-        if (!cancelled) useAuthStore.getState().setTokens(res);
+        if (cancelled || useAuthStore.getState().accessToken !== accessToken) return;
+        const stored = tokenStorage.getRefreshToken();
+        if (stored === current) useAuthStore.getState().setTokens(res);
+        else if (stored && !retried) await refresh(true);
+        else useAuthStore.getState().setStatus('unauthenticated');
       } catch (error) {
-        if (cancelled) return;
+        if (cancelled || useAuthStore.getState().accessToken !== accessToken) return;
 
         const stored = tokenStorage.getRefreshToken();
         if (stored !== null && stored !== current) {
@@ -95,18 +100,19 @@ export function useTokenRefresh(): void {
           error instanceof ApiError &&
           (error.status === 401 || error.status === 403)
         ) {
-          tokenStorage.clear();
+          useAuthStore.getState().signOut();
+          return;
         }
         useAuthStore.getState().setStatus('unauthenticated');
       }
     };
 
-    void refresh();
+    if (!accessToken) void refresh();
 
     const timer = setInterval(refresh, ACCESS_TOKEN_TTL_MS - REFRESH_MARGIN_MS);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
-  }, []);
+  }, [accessToken]);
 }

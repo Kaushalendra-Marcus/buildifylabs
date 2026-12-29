@@ -214,7 +214,7 @@ describe('Composer (F5, specs/14 §5)', () => {
       screen.queryByText(/Live web and Both aren't available yet/),
     ).not.toBeInTheDocument()
     // Persisted to localStorage (zustand persist — reloads keep the choice).
-    expect(localStorage.getItem('buildifylabs.source-scope')).toContain('"live_web"')
+    expect(localStorage.getItem('buildifylabs.source-scope:' + useAuthStore.getState().user?.id)).toContain('"live_web"')
 
     expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled()
   })

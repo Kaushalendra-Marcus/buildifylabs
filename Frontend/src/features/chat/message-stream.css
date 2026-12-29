@@ -1401,3 +1401,14 @@
     display: none;
   }
 }
+.message__answer-prose > :is(p, h3, ul, ol) {
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.message__answer-prose > * + * { margin-top: 0.65em; }
+.message__answer-prose > h3 { font-size: 1.05em; font-weight: 650; }
+.message__answer-prose > :is(ul, ol) { padding-inline-start: 1.4em; }
+.message__answer-prose > ul { list-style: disc; }
+.message__answer-prose > ol { list-style: decimal; }
+.message__answer-prose li + li { margin-top: 0.3em; }

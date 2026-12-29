@@ -32,7 +32,7 @@ export interface MetricProps {
 export interface GraphProps {
   chart_type: 'line' | 'bar' | 'pie' | 'area';
   labels: string[];
-  datasets: { name: string; values: number[] }[];
+  datasets: { name: string; values: (number | null)[] }[];
 }
 
 export interface TableProps {
