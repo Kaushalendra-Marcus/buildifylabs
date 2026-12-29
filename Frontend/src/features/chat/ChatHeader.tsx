@@ -23,6 +23,9 @@ interface ChatHeaderProps {
 
 export function ChatHeader({ railOpen, onToggleRail, navOpen, onToggleNav }: ChatHeaderProps) {
   const { user } = useAuth();
+  const title = useChatStore(state =>
+    state.conversations.find(item => item.id === state.activeConversationId)?.title
+  );
   const newChat = useChatStore((state) => state.newChat);
   const showNavToggle = typeof onToggleNav === 'function';
   const navVisible = navOpen ?? true;
@@ -76,6 +79,7 @@ export function ChatHeader({ railOpen, onToggleRail, navOpen, onToggleNav }: Cha
         </span>
       </Link>
 
+      {title && <span className="chat-header__topic" title={title}>{title}</span>}
       <span className="chat-header__spacer" />
 
       {user && <PlanBadge plan={user.plan} />}

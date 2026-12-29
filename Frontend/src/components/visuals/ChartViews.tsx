@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { ChartColumn, ChartLine, ChartPie, Table2 } from 'lucide-react';
+import type { GraphProps, TableProps } from '../../lib/schemas/visuals';
+import { GraphCard } from './GraphCard';
+import { BusinessSummaryTable } from './BusinessSummaryTable';
+
+const icons = { table: Table2, line: ChartLine, bar: ChartColumn, pie: ChartPie };
+type View = keyof typeof icons;
+
+function ViewPicker({ views, selected, onChange }: {
+  views: View[];
+  selected: View;
+  onChange: (view: View) => void;
+}) {
+  return (
+    <div className="chart-views" role="group" aria-label="Display as">
+      {views.map(view => {
+        const Icon = icons[view];
+        return (
+          <button key={view} type="button" aria-pressed={selected === view} onClick={() => onChange(view)}>
+            <Icon size={15} aria-hidden="true" />
+            {view[0].toUpperCase() + view.slice(1)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Only convert the annual provider table's explicit USD format. Do not infer
+// currency, periods or zeroes from arbitrary search snippets or missing cells.
+function annualSeries(table: TableProps): GraphProps | null {
+  const [key, ...labels] = table.columns;
+  if (key !== 'Company' || labels.length < 2 || !labels.every((y, i) =>
+    /^20\d{2}$/.test(y) && (!i || +y === +labels[i - 1] + 1))) return null;
+
+  const datasets: GraphProps['datasets'] = [];
+  for (const [label, ...cells] of table.values) {
+    if (cells.length !== labels.length) return null;
+    const values = [];
+    for (const cell of cells) {
+      if (cell === '—') {
+        values.push(null);
+        continue;
+      }
+      const match = /^\$(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d+))?([MB])$/.exec(String(cell));
+      if (!match) return null;
+      const amount = Number(match[1].replaceAll(',', '') + '.' + (match[2] || '0'));
+      if (!Number.isFinite(amount)) return null;
+      values.push(Math.round(amount * (match[3] === 'B' ? 1e9 : 1e6)));
+    }
+    if (values.some(v => v !== null)) {
+      datasets.push({ name: String(label).replace(/\s*\[\d+\]$/, ''), values });
+    }
+  }
+  return datasets.length ? { chart_type: 'line', labels, currency: 'USD', datasets } : null;
+}
+
+export function AnnualViews({ table, title }: { table: TableProps; title: string }) {
+  const [view, select] = useState<View>('table');
+  const graph = annualSeries(table);
+  if (!graph) return <BusinessSummaryTable props={table} />;
+  const hasTrend = graph.datasets.some(d => d.values.some((v, i) =>
+    v !== null && i > 0 && d.values[i - 1] !== null));
+  const sources = new Map<string, number>();
+  for (const [label] of table.values) {
+    const match = /^(.*?)\s*\[(\d+)\]$/.exec(String(label));
+    if (match) sources.set(match[1], Number(match[2]));
+  }
+  const omitted = table.values.filter(row => row.slice(1).every(cell => cell === '—'));
+  return (
+    <>
+      <ViewPicker views={hasTrend ? ['table', 'line', 'bar'] : ['table', 'bar']} selected={view} onChange={select} />
+      {view === 'table' ? <BusinessSummaryTable props={table} /> : (
+        <>
+          <GraphCard props={{ ...graph, chart_type: view }} title={title} companySources={sources} />
+          {omitted.length > 0 && <small>No annual figures for {omitted.map(row => row[0]).join(', ')}.</small>}
+        </>
+      )}
+    </>
+  );
+}
+
+export function CategoryViews({ graph, title }: { graph: GraphProps; title: string }) {
+  const [override, select] = useState<View | null>(null);
+  const { labels, datasets, chart_type } = graph;
+  const series = datasets[0];
+  const additive = chart_type === 'pie' ||
+    (chart_type === 'bar' && /\(SUM\)$/i.test(series?.name ?? ''));
+  if (!additive || datasets.length !== 1 || labels.length < 2 ||
+      series.values.some(v => v === null || v < 0) || !series.values.some(v => v && v > 0)) {
+    return <GraphCard props={graph} title={title} />;
+  }
+  const view = override === 'pie' || override === 'bar' ? override : chart_type;
+  return (
+    <>
+      <ViewPicker views={['bar', 'pie']} selected={view} onChange={select} />
+      <GraphCard props={{ ...graph, chart_type: view }} title={title} />
+      {view === 'pie' && <small>Share of the displayed total</small>}
+    </>
+  );
+}

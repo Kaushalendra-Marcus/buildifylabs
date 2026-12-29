@@ -6,9 +6,8 @@
  * `<html data-theme="…">` (see `src/index.css`), while `'system'` (default)
  * stores no attribute and follows the OS `prefers-color-scheme` query.
  * Components never read this to branch rendering — everything keys off the
- * CSS custom-property tokens, so a theme switch is a single attribute flip
- * with no remount. The one exception is `GraphCard`'s pie ramp, which reads
- * the `--chart-pie-*` tokens via `getComputedStyle` at render.
+ * CSS custom-property tokens. Chat also exposes the effective appearance
+ * on its workspace so its navigation and portal styles follow OS changes.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';

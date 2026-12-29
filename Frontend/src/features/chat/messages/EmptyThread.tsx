@@ -11,7 +11,7 @@
  * (`hasData`), which the stream uses to route a no-data question through the
  * no-data messaging (07 edge case 2) instead of a generic empty.
  */
-import { FileUp, Sparkles } from 'lucide-react';
+import { FileUp, Sparkles, ChartNoAxesCombined, Columns2, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { listFiles } from '../../../api/files';
 import { useAuth } from '../../../hooks/useAuth';
@@ -25,6 +25,8 @@ const STARTER_QUESTIONS = [
   'Compare this quarter with the last one',
   'Which customers are driving the most growth?',
 ] as const;
+
+const STARTER_ICONS = [ChartNoAxesCombined, Columns2, Users];
 
 function fillComposer(question: string) {
   window.dispatchEvent(
@@ -68,6 +70,15 @@ export function EmptyThread() {
 
   const questionInvite = (
     <div className="empty-thread">
+      <svg className="empty-thread__wave" viewBox="0 0 276 68" aria-hidden="true">
+        {Array.from({ length: 55 }, (_, i) => {
+          const x = i - 27;
+          const height = 2 + 29 * Math.exp(-x*x / 225) * (0.5 + 0.5 * Math.cos(x * 0.55));
+          const mid = 34 + 6 * Math.sin(x * 0.35);
+          return <line key={i} x1={3 + i*5} x2={3 + i*5} y1={mid-height} y2={mid+height}
+            opacity={1 - Math.abs(x)/30} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />;
+        })}
+      </svg>
       <span className="empty-thread__icon">
         <Sparkles size={26} aria-hidden="true" />
       </span>
@@ -80,16 +91,20 @@ export function EmptyThread() {
       <div className="empty-thread__starters" aria-label="Example questions">
         <p className="empty-thread__starters-label">Try asking</p>
         <div className="empty-thread__starters-row">
-          {STARTER_QUESTIONS.map((question) => (
-            <button
-              key={question}
-              type="button"
-              className="empty-thread__chip"
-              onClick={() => fillComposer(question)}
-            >
-              {question}
-            </button>
-          ))}
+          {STARTER_QUESTIONS.map((question, i) => {
+            const Icon = STARTER_ICONS[i];
+            return (
+              <button
+                key={question}
+                type="button"
+                className="empty-thread__chip"
+                onClick={() => fillComposer(question)}
+              >
+                <Icon className="empty-thread__starter-icon" size={17} aria-hidden="true" />
+                {question}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

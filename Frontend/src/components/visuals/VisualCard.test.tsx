@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 /**
  * VisualCard (F4) — specs/14 §4.2 step 2 + §8 acceptance: each of the 7
  * visual types renders its component inline via the plain type→component
@@ -65,30 +66,7 @@ describe('VisualCard — type→component lookup (F4)', () => {
     expect(screen.getByText('60.0%')).toBeInTheDocument()
   })
 
-  it('reads the pie ramp from the theme tokens, falling back to the dark ramp', () => {
-    document.documentElement.style.setProperty('--chart-pie-1', '#123456')
-    try {
-      const { container, unmount } = render(
-        <VisualCard
-          visual={{
-            visual_type: 'graph',
-            title: 'Split',
-            props: {
-              chart_type: 'pie',
-              labels: ['Enterprise API', 'Other'],
-              datasets: [{ name: 'Revenue', values: [40, 60] }],
-            },
-          }}
-        />,
-      )
-      const swatches = container.querySelectorAll('.visual-donut__legend li i')
-      expect(swatches[0]).toHaveStyle({ background: '#123456' })
-      unmount()
-    } finally {
-      document.documentElement.style.removeProperty('--chart-pie-1')
-    }
-
-    // No token (or jsdom without one): the dark ramp keeps old snapshots green.
+  it('keeps the pie ramp linked to live theme tokens with fallback colors', () => {
     render(
       <VisualCard
         visual={{
@@ -102,9 +80,9 @@ describe('VisualCard — type→component lookup (F4)', () => {
         }}
       />,
     )
-    expect(
-      document.querySelectorAll('.visual-donut__legend li i')[0],
-    ).toHaveStyle({ background: '#ffbf48' })
+    const swatches = document.querySelectorAll<HTMLElement>('.visual-donut__legend li i')
+    expect(swatches[0].style.background).toBe('var(--chart-pie-1, #ffbf48)')
+    expect(swatches[1].style.background).toBe('var(--chart-pie-2, #c96a24)')
   })
 
   it('folds pie categories beyond five into one Other slice', () => {
@@ -338,4 +316,64 @@ describe('VisualCard — type→component lookup (F4)', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('mystery')).toBeInTheDocument()
   })
+})
+
+it('switches the cited annual table to line and bar without offering a pie', async () => {
+  const user = userEvent.setup()
+  render(<VisualCard visual={{
+    title: 'Annual revenue', visual_type: 'table', provenance: {intent:'annual_revenue'},
+    props: {columns:['Company','2022','2023','2024'], values:[
+      ['Alpha [1]', '$1.2B', '$985M', '—'], ['Beta', '—', '—', '—']
+    ]},
+  }}/>)
+
+  expect(screen.queryByRole('button',{name:'Pie'})).toBeNull()
+  await user.click(screen.getByRole('button',{name:'Line'}))
+  expect(screen.getByRole('img', {name:/line chart/})).toBeVisible()
+  expect(screen.getByText(/No annual figures for Beta/)).toBeVisible()
+  await user.click(screen.getByRole('button',{name:'Bar'}))
+  expect(screen.getByRole('img', {name:/bar chart/})).toBeVisible()
+  await user.click(screen.getByRole('button',{name:'Table'}))
+  expect(screen.getByRole('table')).toHaveTextContent('$985M')
+})
+
+it('does not infer trends from isolated observations or unparseable amounts', () => {
+  const view = (last: string) => <VisualCard visual={{
+    title: 'Annual revenue', visual_type: 'table', provenance: {intent:'annual_revenue'},
+    props: {columns:['Company','2022','2023','2024'], values:[['A','$1M','—',last]]},
+  }}/>
+  const {rerender} = render(view('$3B'))
+  expect(screen.queryByRole('button',{name:'Line'})).toBeNull()
+  expect(screen.getByRole('button',{name:'Bar'})).toBeVisible()
+  rerender(view('unknown'))
+  expect(screen.queryByRole('button',{name:'Bar'})).toBeNull()
+})
+
+it('offers pie for category totals and never for averages or negative values', async () => {
+  const user = userEvent.setup()
+  const view = (name: string, second: number) => <VisualCard visual={{
+    title: 'Sales by region', visual_type:'graph',
+    props:{chart_type:'bar', labels:['West','East'], datasets:[{name,values:[30,second]}]},
+  }}/>
+  const {rerender} = render(view('Sales (SUM)',70))
+  await user.click(screen.getByRole('button',{name:'Pie'}))
+  expect(screen.getByText('70.0%')).toBeVisible()
+  rerender(view('Sales (AVG)',70))
+  expect(screen.queryByRole('button',{name:'Pie'})).toBeNull()
+  rerender(view('Sales (SUM)',-5))
+  expect(screen.queryByRole('button',{name:'Pie'})).toBeNull()
+})
+
+it('can hide an outlier and keeps one company visible', async () => {
+  const user = userEvent.setup()
+  render(<VisualCard visual={{
+    title: 'Annual revenue', visual_type:'table', provenance:{intent:'annual_revenue'},
+    props:{columns:['Company','2023','2024'],values:[['A','$1M','$2M'],['B','$300B','$400B']]},
+  }}/>)
+  await user.click(screen.getByRole('button',{name:'Bar'}))
+  await user.click(screen.getByRole('button',{name:'B'}))
+  expect(screen.getByRole('button',{name:'B'})).toHaveAttribute('aria-pressed','false')
+  expect(screen.getByRole('button',{name:'A'})).toBeDisabled()
+  await user.click(screen.getByRole('button',{name:'B'}))
+  expect(screen.getByRole('button',{name:'A'})).toBeEnabled()
 })

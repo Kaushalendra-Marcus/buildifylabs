@@ -151,7 +151,7 @@ export function BusinessSummaryTable({ props }: { props: TableProps }) {
 
   // Generic table: detect numeric columns once for right-alignment.
   const numericColumn = columns.map((_, columnIndex) =>
-    values.every((row) => {
+    annual ? columnIndex > 0 : values.every((row) => {
       const cell = row[columnIndex];
       return (
         typeof cell === 'number' ||
@@ -167,8 +167,8 @@ export function BusinessSummaryTable({ props }: { props: TableProps }) {
       <table className={annual ? "visual-table annual-values" : "visual-table"}>
         <thead>
           <tr>
-            {columns.map((column) => (
-              <th key={column} scope="col">
+            {columns.map((column, index) => (
+              <th key={index} scope="col" className={numericColumn[index] ? 'visual-table__num' : undefined}>
                 {column}
               </th>
             ))}
@@ -232,6 +232,7 @@ export function BusinessSummaryTable({ props }: { props: TableProps }) {
                 return (
                   <td
                     key={cellIndex}
+                    data-missing={cell === '—' || undefined}
                     className={
                       numericColumn[cellIndex]
                         ? 'visual-table__num'

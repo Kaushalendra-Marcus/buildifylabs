@@ -9,6 +9,8 @@
  * readable rather than muted, and the presentation variant gets a larger
  * canvas without changing the chart's data.
  */
+import { useState } from 'react';
+import { Citation } from '../Citation';
 import {
   Area,
   AreaChart,
@@ -28,7 +30,6 @@ import {
 } from 'recharts';
 import type { GraphProps } from '../../lib/schemas/visuals';
 import { formatCompactNumber } from '../../lib/format';
-import { useEffectiveTheme } from '../../lib/theme-store';
 
 const DATASET_COLORS = [
   'var(--accent)',
@@ -74,27 +75,11 @@ function foldPieSlices(slices: PieSlice[]): PieSlice[] {
   ];
 }
 
-/** Theme-aware pie slice color: reads `--chart-pie-N` at render (reactive —
- * a theme switch re-renders via the store), falling back to the dark ramp
- * when the token is unavailable (e.g. jsdom tests). */
+// Resolve at paint time so entering chat or toggling themes updates existing
+// slices and their legend together, including charts inside a portal.
 function pieColor(index: number): string {
-  const slot = (index % PIE_COLOR_FALLBACKS.length) + 1;
-  try {
-    if (
-      typeof window === 'undefined' ||
-      typeof window.getComputedStyle !== 'function' ||
-      typeof document === 'undefined'
-    ) {
-      return PIE_COLOR_FALLBACKS[index % PIE_COLOR_FALLBACKS.length];
-    }
-    const value = window
-      .getComputedStyle(document.documentElement)
-      .getPropertyValue(`--chart-pie-${slot}`)
-      .trim();
-    return value || PIE_COLOR_FALLBACKS[index % PIE_COLOR_FALLBACKS.length];
-  } catch {
-    return PIE_COLOR_FALLBACKS[index % PIE_COLOR_FALLBACKS.length];
-  }
+  const slot = index % PIE_COLOR_FALLBACKS.length;
+  return `var(--chart-pie-${slot + 1}, ${PIE_COLOR_FALLBACKS[slot]})`;
 }
 
 const TOOLTIP_STYLE = {
@@ -141,14 +126,17 @@ interface GraphCardProps {
   props: GraphProps;
   title?: string;
   presentation?: boolean;
+  companySources?: Map<string, number>;
 }
 
 export function GraphCard({
   props,
   title,
   presentation = false,
+  companySources,
 }: GraphCardProps) {
   const { chart_type, labels, datasets } = props;
+  const [hidden, setHidden] = useState<string[]>([]);
   const prefix = props.currency === 'USD' ? '$' : '';
   const data = buildRows(props);
   const chartHeight = presentation ? 440 : 240;
@@ -156,10 +144,6 @@ export function GraphCard({
   const chartLabel = title
     ? `${title} — ${chart_type} chart`
     : `${chart_type} chart`;
-  // Re-render on any theme change (explicit choice or OS-driven) so the
-  // baked pie ramp follows it; everything else here is live CSS vars.
-  useEffectiveTheme();
-
   if (chart_type === 'pie') {
     const pieData = foldPieSlices(
       labels.map((label, index) => ({
@@ -236,6 +220,7 @@ export function GraphCard({
   }
 
   const visibleDatasets = datasets.slice(0, MAX_SERIES);
+  const shownCount = visibleDatasets.filter(d => !hidden.includes(d.name)).length;
   const hiddenSeriesCount = datasets.length - visibleDatasets.length;
 
   const axes = (
@@ -260,11 +245,11 @@ export function GraphCard({
         axisLine={false}
         width={prefix ? 62 : 48}
       />
-      <Legend
+      {!companySources && <Legend
         iconType="circle"
         iconSize={8}
         wrapperStyle={{ fontSize: 12, paddingTop: 10 }}
-      />
+      />}
     </>
   );
 
@@ -281,6 +266,7 @@ export function GraphCard({
   );
 
   return (
+    <>
     <div
       className={[
         'visual-graph',
@@ -302,11 +288,13 @@ export function GraphCard({
             {visibleDatasets.map((dataset, index) => (
               <Line
                 key={`${dataset.name}-${index}`}
-                type="monotone"
+                type={labels.length <= 10 ? "linear" : "monotone"}
                 dataKey={dataset.name}
+                hide={hidden.includes(dataset.name)}
                 stroke={DATASET_COLORS[index % DATASET_COLORS.length]}
                 strokeWidth={2.5}
-                dot={false}
+                dot={labels.length <= 10 ? { r: 3, fill: DATASET_COLORS[index % DATASET_COLORS.length] } : false}
+                connectNulls={false}
                 activeDot={{ r: 4, strokeWidth: 0 }}
               />
             ))}
@@ -322,6 +310,7 @@ export function GraphCard({
               <Bar
                 key={`${dataset.name}-${index}`}
                 dataKey={dataset.name}
+                hide={hidden.includes(dataset.name)}
                 fill={DATASET_COLORS[index % DATASET_COLORS.length]}
                 radius={[6, 6, 0, 0]}
                 maxBarSize={presentation ? 84 : 56}
@@ -340,6 +329,7 @@ export function GraphCard({
                 key={`${dataset.name}-${index}`}
                 type="monotone"
                 dataKey={dataset.name}
+                hide={hidden.includes(dataset.name)}
                 stroke={DATASET_COLORS[index % DATASET_COLORS.length]}
                 strokeWidth={2.5}
                 fill={DATASET_COLORS[index % DATASET_COLORS.length]}
@@ -356,5 +346,29 @@ export function GraphCard({
         </p>
       )}
     </div>
+    {companySources && (
+      <div className="chart-references" role="group" aria-label="Companies shown on chart">
+        {visibleDatasets.map(({ name }, index) => {
+          const shown = !hidden.includes(name);
+          const source = companySources.get(name);
+          return (
+            <span key={name}>
+              <button
+                type="button"
+                aria-pressed={shown}
+                disabled={shown && shownCount === 1}
+                title={shown ? 'Hide ' + name : 'Show ' + name}
+                onClick={() => setHidden(prev => shown ? [...prev, name] : prev.filter(item => item !== name))}
+              >
+                <i aria-hidden="true" style={{ background: DATASET_COLORS[index] }} />
+                {name}
+              </button>
+              {source && <Citation index={source} />}
+            </span>
+          );
+        })}
+      </div>
+    )}
+    </>
   );
 }

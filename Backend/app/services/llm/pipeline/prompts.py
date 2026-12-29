@@ -304,7 +304,7 @@ Rules (all generic, no topic special-casing):
 # Explicit output-shape requests ("as a bar chart", "in a table", ...).
 # Generic intents only - no topics.
 PREFERRED_VISUAL_PATTERNS = (
-    (r"\bbar\s*chart\b|\bbars?\b.*\bchart\b|\bas\s*(a\s*)?bars?\b", "bar"),
+    (r"\bbar\s*(?:chart|graph)\b|\bbars?\b.*\bchart\b|\bas\s*(a\s*)?bars?\b", "bar"),
     (r"\bline\s*chart\b|\bline\s*graph\b|\btrend\s*line\b", "line"),
     (r"\bpie\s*chart\b|\bpie\s*graph\b|\bdonut\b", "pie"),
     (r"\barea\s*chart\b", "area"),

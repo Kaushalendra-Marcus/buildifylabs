@@ -629,6 +629,7 @@ class TestRobustnessLoop:
 
     def test_detect_preferred_visual_shapes(self):
         assert detect_preferred_visual("show as a bar chart") == "bar"
+        assert detect_preferred_visual("bar graph of sales by region") == "bar"
         assert detect_preferred_visual("plot a line chart") == "line"
         assert detect_preferred_visual("pie chart please") == "pie"
         assert detect_preferred_visual("in a table") == "table"

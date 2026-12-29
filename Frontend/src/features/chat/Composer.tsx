@@ -16,10 +16,11 @@ import { sessionGuard } from './../../lib/account-storage';
  *   5.7  cold start: the session's first request marks pending as
  *        `cold-start` (named wake-up state, distinct from thinking)
  */
-import { SendHorizontal, Paperclip, Database, Globe, Layers } from 'lucide-react';
+import { ArrowUp, SendHorizontal, Paperclip, Database, Globe, Layers } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { sendQuery } from '../../api/chat';
+import { useEffectiveTheme } from '../../lib/theme-store';
 import { useAuth } from '../../hooks/useAuth';
 import { getErrorMessage } from '../../lib/errors';
 import { isQuotaError } from '../../lib/http';
@@ -52,6 +53,8 @@ const SCOPE_ICON = {
 
 export function Composer() {
   const { user } = useAuth();
+  const dark = useEffectiveTheme() === 'dark';
+  const SendIcon = dark ? ArrowUp : SendHorizontal;
   const isGuest = user?.plan === 'guest';
 
   const scope = useScopeStore((state) => state.scope);
@@ -200,22 +203,26 @@ export function Composer() {
             left, 5.5 quota chip right — the footer's status line. */}
         <div className="composer__top">
           <div className="composer__scope" role="group" aria-label="Source scope">
-            {SCOPE_SEGMENTS.map((segment) => (
-              <button
-                key={segment.value}
-                type="button"
-                className="composer__scope-segment"
-                aria-pressed={scope === segment.value}
-                title={
-                  segment.value === 'own_data'
-                    ? 'Questions are answered from your uploaded data.'
-                    : 'Questions are answered using live web search and your uploaded data.'
-                }
-                onClick={() => setScope(segment.value)}
-              >
-                {segment.label}
-              </button>
-            ))}
+            {SCOPE_SEGMENTS.map((segment) => {
+              const Icon = SCOPE_ICON[segment.value];
+              return (
+                <button
+                  key={segment.value}
+                  type="button"
+                  className="composer__scope-segment"
+                  aria-pressed={scope === segment.value}
+                  title={
+                    segment.value === 'own_data'
+                      ? 'Questions are answered from your uploaded data.'
+                      : 'Questions are answered using live web search and your uploaded data.'
+                  }
+                  onClick={() => setScope(segment.value)}
+                >
+                  {dark && <Icon size={14} aria-hidden="true" />}
+                  {segment.label}
+                </button>
+              );
+            })}
           </div>
           <QuotaChip />
         </div>
@@ -269,7 +276,7 @@ export function Composer() {
             aria-label="Send message"
             title={canSend ? 'Send question' : 'Type a question first'}
           >
-            <SendHorizontal size={18} aria-hidden="true" />
+            <SendIcon size={18} aria-hidden="true" />
           </button>
         </div>
       </form>

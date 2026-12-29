@@ -15,6 +15,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useEffectiveTheme } from '../../lib/theme-store';
 import { useShellStore } from '../shell/shell-store';
 import { ChatHeader } from './ChatHeader';
 import { HistoryRail } from './HistoryRail';
@@ -40,6 +41,7 @@ function initialRailOpen(): boolean {
 }
 
 export function ChatWorkspace() {
+  const appearance = useEffectiveTheme();
   const isNarrow = useMediaQuery(NARROW_MAX_QUERY);
   // Rail defaults: open on desktop (>=768px), collapsed by default <768px
   // (specs/14 §3). Only the initial value follows the viewport — the toggle is
@@ -99,6 +101,7 @@ export function ChatWorkspace() {
   // must never push the stream column aside.
   return (
     <div
+      data-appearance={appearance}
       className={`chat-workspace${focusMode ? ' chat-workspace--focus' : ''}${navOpen ? '' : ' chat-workspace--nav-hidden'}`}
     >
       <ChatHeader

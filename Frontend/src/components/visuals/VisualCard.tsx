@@ -23,6 +23,7 @@ import { BusinessSummaryTable } from './BusinessSummaryTable';
 import { ComparisonCard } from './ComparisonCard';
 import { SeriesComparison } from './SeriesComparison';
 import { isAnnualComparison } from './visual-meta';
+import { AnnualViews, CategoryViews } from './ChartViews';
 import { GraphCard } from './GraphCard';
 import { InsightCard } from './InsightCard';
 import { MetricCard } from './MetricCard';
@@ -80,6 +81,9 @@ export function VisualCard({ visual, presentation = false }: VisualCardProps) {
           />
         );
       }
+      if (!presentation) {
+        return <CategoryViews graph={visual.props as GraphProps} title={visual.title} />;
+      }
       return (
         <GraphCard
           props={visual.props as GraphProps}
@@ -88,6 +92,9 @@ export function VisualCard({ visual, presentation = false }: VisualCardProps) {
         />
       );
     case 'table':
+      if (!presentation && visual.provenance?.intent === 'annual_revenue') {
+        return <AnnualViews table={visual.props as TableProps} title={visual.title} />;
+      }
       return <BusinessSummaryTable props={visual.props as TableProps} />;
     case 'comparison':
       return <ComparisonCard props={visual.props as ComparisonProps} />;
