@@ -167,7 +167,10 @@ def _figures_from_snippets(
     except Exception:
         queried_entities = []
     for index, snippet in enumerate(snippets or [], start=1):
-        text = str(snippet)
+        # Flattened SVG axes such as "$0$1,000$2,00030%40%50%" are
+        # layout artifacts. Blank them without shifting evidence offsets.
+        text = re.sub(r"(?:[$€£₹]\d[\d,.]*|\d+(?:\.\d+)?%){3,}",
+                      lambda m: " " * len(m[0]), str(snippet))
         claimed_spans: list = []
         for match in _FIGURE_MONEY_RE.finditer(text):
             claimed_spans.append((match.start(), match.end()))

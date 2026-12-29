@@ -254,8 +254,7 @@ it('opens a PDF citation at the original page number in the source list', async 
   expect(screen.getByText('Page 4')).toBeInTheDocument()
 })
 
-it('keeps raw search tables out of the main comparison and hides unsupported saved rankings', async () => {
-  const user = userEvent.setup()
+it('keeps raw search tables out of the main comparison and hides unsupported saved rankings', () => {
   useChatStore.getState().addAssistantMessage(makeOutput({
     answer: 'Unsupported ranking',
     sql_query: null, data_preview: [],
@@ -268,7 +267,37 @@ it('keeps raw search tables out of the main comparison and hides unsupported sav
   render(<MessageStream />)
   expect(screen.queryByText('Unsupported ranking')).not.toBeInTheDocument()
   expect(screen.queryByText('Show the query')).not.toBeInTheDocument()
-  expect(screen.getByText(/Market cap/)).not.toBeVisible()
-  await user.click(screen.getByText('Search excerpts'))
-  expect(screen.getByText(/Market cap/)).toBeVisible()
+  expect(screen.queryByText(/Market cap/)).not.toBeInTheDocument()
+  expect(screen.queryByText('Search excerpts')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Present/ })).not.toBeInTheDocument()
+})
+
+it('keeps coding and reasoning scorecards linked to the right sources', async () => {
+  const user = userEvent.setup()
+  useChatStore.getState().addAssistantMessage(makeOutput({
+    answer: 'Two evaluations.',
+    sql_query: null, data_preview: [],
+    visuals: ['Coding','Reasoning'].map(title => ({
+      visual_type: 'graph', title, subtitle: title + ' test',
+      provenance: { intent: 'leaderboard', units: 'percent', source_ids: ['web:0'] },
+      props: { chart_type: 'bar', labels: ['Alpha', 'Beta'], datasets: [{name: 'Score',values: [92, 83]}] },
+    })),
+  }))
+  render(<MessageStream />)
+  expect(screen.getByRole('list', {name:'Coding scores'})).toHaveTextContent('Alpha92%')
+  expect(screen.getByRole('list', {name:'Reasoning scores'})).toHaveTextContent('Beta83%')
+  await user.click(screen.getAllByRole('link', { name: 'Source 1' })[0])
+  expect(screen.getByText('Infrastructure cost breakdown')).toBeVisible()
+})
+
+it('formats older labeled answers without assigning mixed scores a common rank', () => {
+  useChatStore.getState().addAssistantMessage(makeOutput({
+    answer: 'Two tests.\n**Coding:** Alpha (85%) → Beta (40% on a different test) [1].\n**Reasoning:** Beta leads [1].',
+    visuals: [{ visual_type: 'table', title:'Figures cited', props:{columns:['Figure','Context'],values:[['$0','Cost axis']]}}],
+  }))
+  render(<MessageStream />)
+  expect(screen.getByRole('heading', {name:'Coding'})).toBeVisible()
+  expect(screen.getByRole('heading', {name:'Reasoning'})).toBeVisible()
+  expect(screen.queryByText('Cost axis')).not.toBeInTheDocument()
+  expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(2)
 })

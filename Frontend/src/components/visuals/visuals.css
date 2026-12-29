@@ -719,3 +719,56 @@
   .annual-comparison .versus-stat strong { font-size: 22px; }
   .annual-comparison .versus-stat small { grid-column: 1 / -1; }
 }
+
+/* Each benchmark has its own scale and source. */
+.score-list {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 22px;
+  --score-color: var(--accent);
+}
+.score-list li {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 11px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.score-rank {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+}
+.score-model { overflow-wrap: anywhere; font-weight: 500; }
+.score-list strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.score-track {
+  grid-column: 2 / -1;
+  height: 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--text-muted) 18%, transparent);
+}
+.score-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--score-color);
+}
+.score-list li:first-child .score-rank {
+  color: var(--score-color);
+  background: color-mix(in srgb, var(--score-color) 14%, transparent);
+}

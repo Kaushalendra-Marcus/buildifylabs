@@ -50,8 +50,7 @@ export function AssistantAnswer({
     reports.some((r) => r.output.query_log_id === output.query_log_id);
   const pinned = justPinned || alreadyPinned;
 
-  // Older responses stored raw search excerpts as presentation slides.
-  // Keep the source numbering intact and move those excerpts behind a disclosure.
+  // Source fragments are not presentation data. Keep original citation indices.
   const excerpts = output.visuals.filter((v) => {
     if (v.visual_type !== 'table') return false;
     const columns = (v.props as TableProps).columns?.join('|');
@@ -88,12 +87,6 @@ export function AssistantAnswer({
           }
         />
         <VisualCardsGrid visuals={visuals} />
-        {excerpts.length > 0 && (
-          <details className="answer-excerpts">
-            <summary>Search excerpts</summary>
-            <VisualCardsGrid visuals={excerpts} />
-          </details>
-        )}
       </SourceContext.Provider>
 
       <div className="answer-evidence">
@@ -103,7 +96,7 @@ export function AssistantAnswer({
           open={sourcesOpen}
           onToggle={() => setSourcesOpen(!sourcesOpen)}
         />
-        <ProcessTrace output={output} />
+        <ProcessTrace output={{ ...output, visuals }} />
 
         {!unsupported && (
           <InsightsStrip

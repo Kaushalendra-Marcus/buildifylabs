@@ -41,8 +41,44 @@ export function VisualCard({ visual, presentation = false }: VisualCardProps) {
     case 'metric':
       return <MetricCard props={visual.props as MetricProps} />;
     case 'graph':
+      if (
+        visual.provenance?.intent === 'leaderboard' &&
+        visual.provenance.units === 'percent'
+      ) {
+        const { labels, datasets } = visual.props as GraphProps;
+        const scores = datasets[0]?.values;
+        if (
+          datasets.length === 1 &&
+          labels.length === scores.length &&
+          scores.every(
+            (n) => n !== null && Number.isFinite(n) && n >= 0 && n <= 100,
+          )
+        ) {
+          return (
+            <ol className="score-list" aria-label={visual.title + ' scores'}>
+              {labels.map((label, i) => (
+                <li key={i}>
+                  <span className="score-rank" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <span className="score-model">{label}</span>
+                  <strong>{scores[i]}%</strong>
+                  <span className="score-track" aria-hidden="true">
+                    <span style={{ width: scores[i] + '%' }} />
+                  </span>
+                </li>
+              ))}
+            </ol>
+          );
+        }
+      }
       if (!presentation && isAnnualComparison(visual.props as GraphProps)) {
-        return <SeriesComparison graph={visual.props as GraphProps} title={visual.title} />;
+        return (
+          <SeriesComparison
+            graph={visual.props as GraphProps}
+            title={visual.title}
+          />
+        );
       }
       return (
         <GraphCard

@@ -906,7 +906,10 @@ async def _answer_request(
             verified = fallback_output(reason=reason, confidence=0.0)
         if effective_scope == "live_web":
             from app.services.annual_ranking import annual_ranking
-            verified = annual_ranking(plan_query, news_context, web_sources)
+            from app.services.leaderboards import leaderboard_answer, leaderboard_request
+            count = leaderboard_request(plan_query)
+            verified = (leaderboard_answer(count, news_context, web_sources) if count
+                        else annual_ranking(plan_query, news_context, web_sources))
         output = verified or await run_pipeline(
             user_query=request.query,
             db_data=rows,

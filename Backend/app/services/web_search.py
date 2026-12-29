@@ -1997,6 +1997,13 @@ async def search_web(
         time_sensitive = is_time_sensitive_query(raw_text)
 
     from app.services.annual_ranking import ranking_window
+    from app.services.leaderboards import TESTS, leaderboard_request, select_boards
+    boards = leaderboard_request(raw_text)
+    if boards:
+        search_queries = [f"{test} {skill.lower()} benchmark leaderboard model scores table"
+                          for skill, test in TESTS.items()]
+        entities = []
+        time_sensitive = False  # news search excludes the leaderboard pages
     ranking = ranking_window(raw_text)
     if ranking:
         from datetime import date as calendar_date
@@ -2252,7 +2259,10 @@ async def search_web(
             if ranking:
                 entities = []
                 wants_snippets = wants_extract = True
-            if period or ranking:
+            if boards:
+                entities = []
+                wants_market_history = wants_financial_history = False
+            if period or ranking or boards:
                 # Current stock snapshots cannot answer archived release questions.
                 wants_snippets = True
                 wants_wiki = wants_market = wants_fundamentals = False
@@ -2437,7 +2447,7 @@ async def search_web(
                 text, url, provider, published_date, score = _coerce_triple(
                     raw_triple
                 )
-                if (period or ranking) and not url:
+                if (period or ranking or boards) and not url:
                     continue
                 text_key = " ".join(text.lower().split())
                 if not text_key or text_key in seen_texts:
@@ -2467,7 +2477,7 @@ async def search_web(
             # prepend it, keeping context/sources 1:1 aligned (superseded
             # excerpts for the same URLs are dropped). Keyed Tavily only;
             # failures fall back to excerpts silently.
-            if settings.WEB_SEARCH_API_KEY and wants_recommendation_extract(
+            if not boards and settings.WEB_SEARCH_API_KEY and wants_recommendation_extract(
                 query_text or ""
             ):
                 deep_urls: list[str] = []
@@ -2725,6 +2735,12 @@ async def search_web(
             ranked_texts, ranked_sources = rank_snippet_pairs(
                 merged_texts, merged_sources, query_text or ""
             )
+            if boards:
+                chosen = select_boards(ranked_texts, ranked_sources, boards)
+                indices = list(dict.fromkeys(item[1] for item in chosen.values()))
+                if indices:
+                    ranked_texts = [ranked_texts[i] for i in indices]
+                    ranked_sources = [ranked_sources[i] for i in indices]
             pooled_texts = [text for text, _source in structured_pairs] + list(
                 ranked_texts
             )

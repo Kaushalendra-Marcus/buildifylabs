@@ -12,7 +12,8 @@
  * read-only presentation deck.
  */
 import { useState } from 'react';
-import { Play } from 'lucide-react';
+import { Citation } from '../../../components/Citation';
+import { Play, Code2, BrainCircuit, ChartNoAxesColumn } from 'lucide-react';
 import type { VisualOutput } from '../../../types/chat';
 import { VisualCard } from '../../../components/visuals/VisualCard';
 import { visualSubtitle } from '../../../components/visuals/visual-meta';
@@ -24,11 +25,14 @@ export function VisualCardsGrid({ visuals }: { visuals: VisualOutput[] }) {
   const [presenting, setPresenting] = useState(false);
 
   if (visuals.length === 0) return null;
+  const ranked = visuals.every((v) => v.provenance?.intent === 'leaderboard');
 
   return (
-    <div className="visual-deck">
+    <div className={ranked ? 'visual-deck ranked-deck' : 'visual-deck'}>
       <div className="visual-deck__toolbar">
-        <p className="visual-deck__label">Visual analysis</p>
+        <p className="visual-deck__label">
+          {ranked ? 'Benchmark results' : 'Visual analysis'}
+        </p>
         <button
           type="button"
           className="visual-deck__present"
@@ -41,9 +45,24 @@ export function VisualCardsGrid({ visuals }: { visuals: VisualOutput[] }) {
         </button>
       </div>
 
-      <div className="visual-cards-grid" role="group" aria-label="Visual results">
+      <div
+        className="visual-cards-grid"
+        role="group"
+        aria-label="Visual results"
+      >
         {visuals.map((visual, index) => {
-          const isWide = WIDE_VISUAL_TYPES.has(visual.visual_type);
+          const isWide = !ranked && WIDE_VISUAL_TYPES.has(visual.visual_type);
+          const ids = visual.provenance?.source_ids;
+          const ref =
+            Array.isArray(ids) && /^web:\d+$/.test(ids[0])
+              ? Number(ids[0].slice(4)) + 1
+              : 0;
+          const Icon =
+            visual.title === 'Coding'
+              ? Code2
+              : visual.title === 'Reasoning'
+                ? BrainCircuit
+                : ChartNoAxesColumn;
           const subtitle = visualSubtitle(visual);
           return (
             <figure
@@ -57,7 +76,15 @@ export function VisualCardsGrid({ visuals }: { visuals: VisualOutput[] }) {
               data-visual-type={visual.visual_type}
             >
               <figcaption className="visual-cards-grid__caption">
-                <p className="visual-cards-grid__title">{visual.title}</p>
+                {ranked && (
+                  <span className="board-icon">
+                    <Icon size={19} aria-hidden="true" />
+                  </span>
+                )}
+                <p className="visual-cards-grid__title">
+                  {visual.title}
+                  {ranked && ref > 0 && <Citation index={ref} />}
+                </p>
                 {subtitle && (
                   <p className="visual-cards-grid__subtitle">{subtitle}</p>
                 )}
