@@ -285,6 +285,33 @@ def _cited_indices(sentence: str, snippet_count: int) -> List[int]:
     return cited
 
 
+def cite_document_figure(answer: str, snippets: Sequence[str]) -> str:
+    """Recover a missing marker only for a single unambiguous numerical claim."""
+    from .figures import _FIGURE_MONEY_RE, _FIGURE_PERCENT_RE
+
+    if not answer or "[" in answer or _SPLIT_RE.search(answer.strip()):
+        return answer
+
+    def figures(text):
+        return {
+            re.sub(r"[\s,]", "", match[0]).casefold()
+            for pattern in (_FIGURE_MONEY_RE, _FIGURE_PERCENT_RE)
+            for match in pattern.finditer(text)
+        }
+
+    amounts = figures(answer)
+    if not amounts:
+        return answer
+    words = _content_words(answer)
+    matches = [
+        index for index, snippet in enumerate(snippets, 1)
+        if amounts <= figures(snippet) and len(words & _content_words(snippet)) >= 3
+    ]
+    if len(matches) != 1:
+        return answer
+    return re.sub(r"([.!?]?)\s*\Z", rf" [{matches[0]}]\1", answer, count=1)
+
+
 def citation_issue(
     sentence: str, snippets: Sequence[Any], ctx: GroundingContext
 ) -> Optional[str]:

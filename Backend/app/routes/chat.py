@@ -513,13 +513,14 @@ async def _answer_request(
             )
         )
 
-    if effective_scope in ("own_data", "both"):
+    if effective_scope in ("own_data", "both") and not (request.file_ids and effective_scope == "own_data"):
         table_name = user_data_table_name(user_id)
         try:
             columns = await get_table_columns(db, table_name)
         except Exception as exc:
             # No structured table for this user (e.g. PDF-only uploads never
             # create one): skip SQL, keep documents/web. Fail soft, never loud.
+            await db.rollback()
             logger.warning(f"Column introspection skipped, SQL branch off: {exc}")
             columns = []
         if not columns:
@@ -897,6 +898,12 @@ async def _answer_request(
         # run_pipeline argument, so the pipeline's signature stays unchanged).
         guard_metrics.set_data_profile(data_profile or None)
         verified = comparison.answer(rows) if comparison and cleaned_sql == comparison.sql else None
+        if request.file_ids and effective_scope == "own_data" and not document_context and not rows:
+            reason = (
+                "I couldn't find supporting text in the selected PDFs. Try a specific term or select another report."
+                if _settings.ENABLE_DOCUMENT_QA else "Document search is disabled."
+            )
+            verified = fallback_output(reason=reason, confidence=0.0)
         output = verified or await run_pipeline(
             user_query=request.query,
             db_data=rows,

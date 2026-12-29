@@ -19,6 +19,22 @@ logger = logging.getLogger(__name__)
 
 
 def extract_pdf_text(contents: bytes) -> str:
+    return "\n\n".join(text for _, text in _pages(contents))[:get_settings().MAX_DOCUMENT_CHARS]
+
+
+def extract_pdf_chunks(contents: bytes) -> List[str]:
+    """Store the original PDF page with each chunk, including after blank pages."""
+    limit = get_settings().MAX_CHUNKS_PER_FILE
+    chunks = []
+    for page, text in _pages(contents):
+        for chunk in chunk_text(text):
+            chunks.append(f"[PDF page {page}]\n{chunk}")
+            if len(chunks) >= limit:
+                return chunks
+    return chunks
+
+
+def _pages(contents: bytes):
     """Extract running text from every readable page, capped by settings.
 
     Scanned/image-only PDFs yield little or no text — this is a known
@@ -28,9 +44,8 @@ def extract_pdf_text(contents: bytes) -> str:
     """
     settings = get_settings()
     reader = PdfReader(io.BytesIO(contents))
-    parts: List[str] = []
     total = 0
-    for page in reader.pages:
+    for number, page in enumerate(reader.pages, 1):
         try:
             text = page.extract_text() or ""
         except Exception as exc:
@@ -38,11 +53,10 @@ def extract_pdf_text(contents: bytes) -> str:
             continue
         if not text.strip():
             continue
-        parts.append(text)
+        yield number, text[:settings.MAX_DOCUMENT_CHARS - total]
         total += len(text)
         if total >= settings.MAX_DOCUMENT_CHARS:
             break
-    return "\n\n".join(parts)[: settings.MAX_DOCUMENT_CHARS]
 
 
 def chunk_text(text: str) -> List[str]:
@@ -62,7 +76,7 @@ def chunk_text(text: str) -> List[str]:
         chunk = text[start:end].strip()
         if chunk:
             chunks.append(chunk)
-        start = end - overlap
-        if start <= 0:
+        if end >= len(text):
             break
+        start = max(start + 1, end - overlap)
     return chunks

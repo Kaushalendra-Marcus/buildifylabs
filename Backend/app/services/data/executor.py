@@ -90,23 +90,7 @@ async def get_table_columns(db: AsyncSession, table_name: str) -> list[str]:
     `information_schema.columns`; SQLite (tests/dev) falls back to
     `PRAGMA table_info`.
     """
-    table_name = table_name.lower()
-    try:
-        result = await db.execute(
-            text(
-                "SELECT column_name FROM information_schema.columns "
-                "WHERE table_name = :t ORDER BY ordinal_position"
-            ),
-            {"t": table_name},
-        )
-        columns = [row["column_name"] for row in result.mappings()]
-        if columns:
-            return columns
-    except Exception:
-        pass
-
-    result = await db.execute(text(f'PRAGMA table_info("{table_name}")'))
-    return [row["name"] for row in result.mappings()]
+    return list(await _column_types(db, table_name))
 
 
 async def execute_sql(query: str, db: AsyncSession, user_table: str) -> list[dict]:
@@ -210,24 +194,20 @@ def _jsonable(value):
 
 async def _column_types(db: AsyncSession, table_name: str) -> dict:
     table_name = table_name.lower()
-    try:
-        result = await db.execute(
-            text(
-                "SELECT column_name, data_type FROM information_schema.columns "
-                "WHERE table_name = :t ORDER BY ordinal_position"
-            ),
-            {"t": table_name},
-        )
-        types = {row["column_name"]: str(row["data_type"] or "") for row in result.mappings()}
-        if types:
-            return types
-    except Exception:
-        pass
-    try:
-        result = await db.execute(text(f'PRAGMA table_info("{table_name}")'))
+    if db.get_bind().dialect.name == "sqlite":
+        result = await db.execute(text(f"PRAGMA table_info({_quote_ident(table_name)})"))
         return {row["name"]: str(row["type"] or "") for row in result.mappings()}
-    except Exception:
-        return {}
+
+    # An empty PostgreSQL result is expected for PDF-only accounts. Issuing
+    # SQLite PRAGMA here would abort the transaction before document lookup.
+    result = await db.execute(
+        text(
+            "SELECT column_name, data_type FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = :t ORDER BY ordinal_position"
+        ),
+        {"t": table_name},
+    )
+    return {row["column_name"]: str(row["data_type"] or "") for row in result.mappings()}
 
 
 async def get_data_profile(db: AsyncSession, table_name: str, columns=None) -> dict:

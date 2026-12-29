@@ -201,3 +201,23 @@ class TestRetrieveDocumentEvidence:
         chunks = [_chunk(USER_ID, "Revenue was five million.", file_id=FILE_ID)]
         db = _db_with_chunks(chunks, viewer=USER_ID, file_ids=[FILE_ID_B])
         assert run(retrieve_document_evidence(db, USER_ID, "revenue?", [FILE_ID_B])) == ([], [])
+
+
+def test_picked_reports_keep_original_pages_and_both_reports():
+    ids = [FILE_ID, FILE_ID_B]
+    chunks = [
+        _chunk(USER_ID, "[PDF page 2]\nAWS segment sales for Q4 2024", i)
+        for i in range(3)
+    ]
+    chunks.append(dict(_chunk(USER_ID, "[PDF page 4]\nAWS segment sales", file_id=FILE_ID_B),
+                       file_name="second.pdf"))
+    db = _db_with_chunks(chunks, file_ids=ids)
+    texts, sources = run(retrieve_document_evidence(db, USER_ID, "AWS segment sales Q4 2024", ids))
+    assert [s["page_number"] for s in sources[:2]] == [2, 4]
+    assert texts[1] == "AWS segment sales"
+    assert sources[1]["published_date"] is None
+
+
+def test_scattered_terms_do_not_support_detailed_salary_question():
+    db = _db_with_chunks([_chunk(USER_ID, "Amazon published its results for 2024")])
+    assert run(search_chunks(db, USER_ID, "Amazon warehouse salary Spain 2024", 3)) == []

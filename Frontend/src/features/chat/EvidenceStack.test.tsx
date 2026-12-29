@@ -235,3 +235,21 @@ it('opens the cited source for the correct answer and formats lists', async () =
   expect(screen.getByText('Second')).toBeInTheDocument()
   expect(screen.queryByText('First')).not.toBeInTheDocument()
 })
+
+it('opens a PDF citation at the original page number in the source list', async () => {
+  const user = userEvent.setup()
+  useChatStore.getState().addAssistantMessage(makeOutput({
+    sql_query: null,
+    data_preview: [],
+    web_sources: [{
+      title: 'report.pdf',
+      provider: 'your_documents',
+      url: '',
+      page_number: 4,
+      retrieved_at: '2026-07-01T10:00:00Z',
+    }],
+  }))
+  render(<MessageStream />)
+  await user.click(screen.getByRole('link', { name: /Source 1/ }))
+  expect(screen.getByText('Page 4')).toBeInTheDocument()
+})

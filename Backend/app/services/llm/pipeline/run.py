@@ -20,7 +20,7 @@ from .guarantee import ensure_visuals
 from . import guard_metrics
 from .evidence_safety import neutralize_untrusted
 from .narration_aids import build_narration_addenda, coverage_note, finalize_placeholders, stream_wrapper
-from .prose_guard import enforce_prose_guards, fail_closed_after_guard_error, guard_rescued_prose
+from .prose_guard import cite_document_figure, enforce_prose_guards, fail_closed_after_guard_error, guard_rescued_prose
 from app.services.llm.groq_service import _to_strict_schema
 
 logger = logging.getLogger(__name__)
@@ -994,8 +994,8 @@ async def run_pipeline(
                         _excl_note = ""
                 except Exception:
                     pass
-                if source_scope == "own_data" and db_data:
-                    # Company comparison exclusions do not refer to SQL groups.
+                if source_scope == "own_data" and (db_data or document_titles):
+                    # Market-data exclusions do not describe uploaded reports or SQL groups.
                     _excl_note = ""
                 if _excl_note and output.clarification is None and not validated_state.get(
                     "exclusion_disclosed"
@@ -1246,6 +1246,9 @@ async def run_pipeline(
         # supported by its snippet. Modes via PROSE_NUMBER_GUARD_MODE /
         # CITATION_SUPPORT_GUARD_MODE (off | flag | strip).
         try:
+            if (source_scope == "own_data" and document_titles and not narrate_rows
+                    and news_context and output.clarification is None):
+                output.answer = cite_document_figure(output.answer, news_context)
             output = enforce_prose_guards(
                 output,
                 query=user_query,

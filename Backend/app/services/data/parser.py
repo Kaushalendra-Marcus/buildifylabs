@@ -156,16 +156,15 @@ async def ingest_file(db: AsyncSession, user_id, upload_id, filename: str, conte
         return await upsert_user_table(db, user_id, df)
 
     if ext == ".pdf":
-        from app.services.data.pdf_parser import chunk_text, extract_pdf_text
+        from app.services.data.pdf_parser import extract_pdf_chunks
         from app.services.data.vector_store import store_chunks
 
-        text = extract_pdf_text(content)
-        if not text.strip():
+        chunks = extract_pdf_chunks(content)
+        if not chunks:
             raise ValueError(
                 "No readable text found in this PDF. Scanned/image-only PDFs "
                 "aren't supported yet — try a text-based PDF."
             )
-        chunks = chunk_text(text)
         stored = await store_chunks(db, user_id, upload_id, filename, chunks)
         if stored == 0:
             raise ValueError("Couldn't process this PDF's content — please try again.")

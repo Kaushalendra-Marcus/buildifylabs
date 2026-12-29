@@ -135,7 +135,7 @@ def _nearest_count_noun(text: str, start: int, end: int, radius: int = 80) -> Op
 
 
 def _figures_from_snippets(
-    snippets: Optional[list], query: Optional[str] = None
+    snippets: Optional[list], query: Optional[str] = None, *, answer: Optional[str] = None
 ) -> list:
     """Extract cited money/percent/count figures verbatim from web snippets.
 
@@ -256,6 +256,15 @@ def _figures_from_snippets(
                     count_noun=_nearest_count_noun(text, match.start(), match.end()),
                 )
             )
+    if answer is not None:
+        # Financial reports often start with dozens of unrelated figures.
+        # Filter BEFORE the row cap, and retain each original evidence index.
+        def normalized(value):
+            return re.sub(r"[\s,]+", "", value).casefold()
+        mentioned = {normalized(m[0]) for pattern in (_FIGURE_MONEY_RE, _FIGURE_PERCENT_RE,
+                     _FIGURE_COUNT_RE, _FIGURE_SCALED_BARE_RE) for m in pattern.finditer(answer)}
+        figures = [f for f in figures if normalized(f["text"]) in mentioned]
+
     ordered: list = []
     for figure in figures:
         if figure["text"] not in seen:

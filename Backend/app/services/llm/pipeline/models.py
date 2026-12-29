@@ -66,6 +66,7 @@ class WebSource(BaseModel):
     # Recency signal from Tavily (YYYY-MM-DD). Optional so older cached rows
     # and provider-only entries still validate.
     published_date: Optional[str] = None
+    page_number: Optional[int] = None
     score: Optional[float] = None
 
 
@@ -103,6 +104,7 @@ def coerce_web_sources(sources: Optional[list] = None) -> list:
                     "provider": provider or "unknown",
                     "retrieved_at": str(item.get("retrieved_at", "") or now),
                     "published_date": item.get("published_date"),
+                    "page_number": item.get("page_number") if provider == "your_documents" else None,
                     "score": item.get("score"),
                 }
                 try:

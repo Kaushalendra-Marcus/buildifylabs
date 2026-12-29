@@ -21,6 +21,21 @@ def estimate_tokens(text: str) -> int:
     return max(0, len(text or "")) // CHARS_PER_TOKEN_ESTIMATE
 
 
+_QUARTER = re.compile(r"\bq([1-4])\s*[-, ]?\s*((?:19|20)\d{2})\b", re.I)
+_ORDINALS = ("first", "second", "third", "fourth")
+
+
+def earnings_period(query: str) -> tuple[str, str] | None:
+    """Only single-quarter release requests should override recency routing."""
+    if not query or not re.search(r"\b(?:earnings|quarterly results|financial results)\b", query, re.I):
+        return None
+    matches = _QUARTER.findall(query)
+    if len(matches) != 1 or len(re.findall(r"\bq[1-4]\b", query, re.I)) > 1:
+        return None
+    number, year = matches[0]
+    return _ORDINALS[int(number) - 1] + " quarter", year
+
+
 def _query_terms(query: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]{3,}", (query or "").lower()))
 
@@ -71,6 +86,7 @@ def rank_snippet_pairs(
         if len(texts) != len(sources):
             return texts, sources
         terms = _query_terms(query)
+        period = earnings_period(query)
         indexed = list(enumerate(zip(texts, sources)))
 
         def _score(item) -> float:
@@ -81,9 +97,28 @@ def rank_snippet_pairs(
                 provider_score = 0.0
             recency = _recency_score(source.get("published_date"))
             overlap = _term_overlap_score(text, terms)
+            if period and source.get("provider") != "your_documents":
+                quarter, year = period
+                label = f"q{_ORDINALS.index(quarter.split()[0]) + 1}"
+                body = " ".join((str(source.get("title") or ""), text, str(source.get("url") or ""))).lower()
+                body = re.sub(r"[-_/]+", " ", body)
+                name = rf"(?:{quarter}|{label})"
+                matched = bool(re.search(
+                    rf"\b(?:{name}\s*(?:of\s+|fy\s*)?{year}|{year}\s*{name})\b", body
+                ))
+                # Archived reports should outrank newer stories. A search
+                # provider's generated summary is not a primary citation.
+                return float(matched) + 0.3 * bool(source.get("url")) + overlap * 0.4 + provider_score * 0.2
             return provider_score * 0.4 + recency * 0.3 + overlap * 0.3
 
         ranked = sorted(indexed, key=_score, reverse=True)
+        if sources and all(s.get("provider") == "your_documents" for s in sources):
+            # Keep the best excerpt per document ahead of additional excerpts
+            # from the same document when the character budget is tight.
+            first = {}
+            for idx, (_, source) in ranked:
+                first.setdefault(source.get("title"), idx)
+            ranked.sort(key=lambda item: item[0] != first[item[1][1].get("title")])
         return (
             [text for _i, (text, _s) in ranked],
             [source for _i, (_t, source) in ranked],

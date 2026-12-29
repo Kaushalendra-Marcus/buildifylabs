@@ -36,6 +36,7 @@ def sanitize_citations(answer: str, source_count: int) -> str:
     try:
         from app.services.data.canonical import sanitize_citations_safe
 
+        answer = re.sub(r"【(\d{1,3})】", r"[\1]", answer)
         return sanitize_citations_safe(answer, source_count)
     except Exception:
         pass
@@ -126,7 +127,10 @@ def build_prompt(
                 if raw_date:
                     date = f", {str(raw_date)[:10]}"
                 if source.get("provider") == "your_documents":
-                    tag = ", from your uploaded document"
+                    filename, _ = neutralize_untrusted(str(source.get("title", ""))[:180])
+                    tag = ", from your uploaded document " + " ".join(filename.split())
+                    if source.get("page_number"):
+                        tag += f", page {source['page_number']}"
             # Prompt copy only: instruction-shaped text inside third-party
             # snippets is neutralized; grounding/citation checks keep using
             # the original snippet text, so no fact or figure is altered.
@@ -166,7 +170,9 @@ def build_prompt(
         "Your uploaded documents in evidence: "
         + ", ".join(document_names)
         + ". Answer from these snippets; NEVER ask the user for the title, "
-        "identity, URL, or location of these files."
+        "identity, URL, or location of these files. Cite the numbered excerpt "
+        "supporting each figure inline as [n]. Keep quarter and full-year values "
+        "separate. Say when the supplied excerpts do not contain the answer."
         if document_names
         else "Your uploaded documents in evidence: none."
     )

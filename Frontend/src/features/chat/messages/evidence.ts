@@ -41,6 +41,7 @@ export function deriveSources(output: PipelineOutput): DerivedSource[] {
       subtitle = `Retrieved ${parsed.toLocaleString()}`;
     }
     const isDocument = web.provider === 'your_documents';
+    if (isDocument && web.page_number) subtitle = 'Page ' + web.page_number;
     sources.push({
       kind: isDocument ? 'your-documents' : 'live-web',
       title: web.title,

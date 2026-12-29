@@ -183,6 +183,7 @@ export interface WebSource {
   /** Recency signal (YYYY-MM-DD) and provider relevance, when present.
    *  Optional so older cached rows still validate; mirrors backend WebSource. */
   published_date?: string | null;
+  page_number?: number | null;
   score?: number | null;
 }
 

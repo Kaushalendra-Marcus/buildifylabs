@@ -27,6 +27,7 @@ DOCUMENT_SOURCE_PROVIDER = "your_documents"  # matches the frontend literal
 # realistic per-user chunk count at current 3 MB upload limits.
 MAX_CANDIDATE_CHUNKS = 500
 
+_PAGE = re.compile(r"^\[PDF page (\d{1,6})\]\n")
 _WORD_RE = re.compile(r"[a-z0-9]+")
 
 # Summarize-style queries carry no keywords to match ("summarize my PDF",
@@ -43,10 +44,36 @@ _SUMMARIZE_RE = re.compile(
 )
 
 
+_FILLER = set("""
+the and for was were what who how why when which where this that these those
+from with are has had can did have does about according uploaded document
+documents report reports file files pdf pdfs please give tell cite each
+""".split())
+
+
 def _query_tokens(query_text: str) -> List[str]:
-    """Lowercase alphanumeric tokens of length >= 3. Short tokens ("is",
-    "of", "Q1") match everywhere and only add noise to the ranking."""
-    return [w for w in _WORD_RE.findall(query_text.lower()) if len(w) >= 3]
+    """Preserve quarter identifiers but ignore boilerplate question words."""
+    return list(dict.fromkeys(
+        w for w in _WORD_RE.findall(query_text.lower())
+        if (len(w) >= 3 or re.fullmatch(r"q[1-4]", w)) and w not in _FILLER
+    ))
+
+
+def _relevance(text: str, tokens: list[str]) -> int:
+    # Reward distinct matches and adjacent phrases over repeated generic terms.
+    normalized = re.sub(r"\b(first|second|third|fourth)[ -]quarter\b",
+                        lambda m: "q" + str(("first", "second", "third", "fourth").index(m[1]) + 1),
+                        text.lower())
+    words = _WORD_RE.findall(normalized)
+    unique = set(words).union(_WORD_RE.findall(text.lower()))
+    pairs = set(zip(words, words[1:]))
+    # Repeated quarter headings in an appendix should not outrank the
+    # sentence that actually names the requested measure.
+    phrases = set(zip(words, words[1:], words[2:]))
+    return (sum(1 for word in tokens if word in unique)
+            + 3 * sum(pair in pairs for pair in zip(tokens, tokens[1:]))
+            + 5 * sum(phrase in phrases for phrase in zip(tokens, tokens[1:], tokens[2:])
+                      if all(word.isalpha() for word in phrase)))
 
 
 def _is_summarize_query(query_text: str) -> bool:
@@ -98,13 +125,14 @@ async def search_chunks(
     """Keyword-overlap top-K, scoped to user_id at the SQL level (never
     filtered after the fact — same tenant-isolation discipline as
     executor.py::assert_user_scoped). When file_ids is given, only the
-    picked uploads are searched. Ranked by total query-token hits,
+    picked uploads are searched. Ranked by term and phrase coverage,
     ties broken by chunk order so results are deterministic."""
     tokens = _query_tokens(query_text)
     if not tokens:
         return []
     result = await db.execute(
         select(
+            DocumentChunk.file_id,
             DocumentChunk.content,
             DocumentChunk.file_name,
             DocumentChunk.chunk_index,
@@ -116,17 +144,19 @@ async def search_chunks(
     )
     scored = []
     for row in result.mappings():
-        # Word-boundary matching: exact token hits, never substring counts
-        # ("car" must not match "scar"/"oscar"; "art" must not match
-        # "heart"/"cart"). Score is the total whole-word hit count.
-        haystack_tokens = _WORD_RE.findall((row["content"] or "").lower())
-        counts: dict = {}
-        for word in haystack_tokens:
-            counts[word] = counts.get(word, 0) + 1
-        score = sum(counts.get(tok, 0) for tok in tokens)
+        score = _relevance(_PAGE.sub("", row["content"] or ""), tokens)
         if score > 0:
             scored.append((score, row))
     scored.sort(key=lambda item: (-item[0], item[1]["chunk_index"]))
+    # One or two scattered keywords in a detailed request are weak evidence.
+    if len(tokens) >= 5 and scored and scored[0][0] < 3 and not _is_summarize_query(query_text):
+        return []
+    if file_ids and len(file_ids) > 1:
+        # Reserve a place for the best matching excerpt from each picked file.
+        best = {}
+        for item in scored:
+            best.setdefault(item[1]["file_id"], item)
+        scored = list(best.values()) + [item for item in scored if item is not best[item[1]["file_id"]]]
     return [
         {
             "content": row["content"],
@@ -161,6 +191,7 @@ async def first_chunks(
     contract — the judge still decides relevance."""
     result = await db.execute(
         select(
+            DocumentChunk.file_id,
             DocumentChunk.content,
             DocumentChunk.file_name,
             DocumentChunk.chunk_index,
@@ -219,14 +250,15 @@ async def retrieve_document_evidence(
     except Exception as exc:
         logger.warning(f"Document retrieval skipped (fail-soft): {exc}")
         return [], []
-    texts = [row["content"] for row in rows]
+    texts = [_PAGE.sub("", row["content"]) for row in rows]
     sources = [
         {
             "title": row["file_name"],
             "url": "",
             "provider": DOCUMENT_SOURCE_PROVIDER,
             "retrieved_at": datetime.now(timezone.utc).isoformat(),
-            "published_date": str(row["created_at"])[:10] if row.get("created_at") else None,
+            "page_number": int(match[1]) if (match := _PAGE.match(row["content"])) else None,
+            "published_date": None,  # Upload time is not the publication date.
             "score": row.get("score"),
         }
         for row in rows

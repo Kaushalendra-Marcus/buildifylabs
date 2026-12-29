@@ -25,7 +25,7 @@ import httpx
 
 from app.config import get_settings
 from app.services import cost_ledger
-from app.services.llm.context_budget import fit_pairs_to_budget, rank_snippet_pairs
+from app.services.llm.context_budget import earnings_period, fit_pairs_to_budget, rank_snippet_pairs
 from app.services.llm.langchain_pipeline import TOOL_CATALOG
 from app.services.llm.query_rewriter import (
     is_time_sensitive_query,
@@ -1996,6 +1996,17 @@ async def search_web(
         raw_text = " ".join(search_queries)
         time_sensitive = is_time_sensitive_query(raw_text)
 
+    period = earnings_period(raw_text)
+    if period:
+        # Keep the exact reporting period and segment in the first provider
+        # query. The rewriter sometimes drops the year or asks for latest news.
+        quarter, year = period
+        terms = re.sub(r"\bq[1-4]\s*[-, ]?\s*(?:19|20)\d{2}\b", "", raw_text, flags=re.I)
+        terms = re.sub(r"\b(?:what|were|was|the|and|in|for|cite|use|earnings|release|their)\b|[?.]", " ", terms, flags=re.I)
+        anchored = " ".join(f"{terms} {quarter} {year} earnings release".split())
+        search_queries = [anchored, *[q for q in search_queries if year in q and q != anchored]][:MAX_SEARCH_QUERIES]
+        time_sensitive = False
+
     # Generic search framing is not enough for a daily-series request:
     # headlines tend to win and contain only one total. Add bounded,
     # evidence-shaped queries so providers return explicit Day N rows and a
@@ -2228,6 +2239,11 @@ async def search_web(
                 except Exception as exc:
                     logger.warning("Required-tools backstop failed: %s", exc)
 
+            if period:
+                # Current stock snapshots cannot answer archived release questions.
+                wants_snippets = True
+                wants_wiki = wants_market = wants_fundamentals = False
+
             # Entity typing gate (classification before routing): financial
             # entities plus UNKNOWN names (symbol search is their ground-truth
             # typing step; None skips with a reason) enter market adapters.
@@ -2408,6 +2424,8 @@ async def search_web(
                 text, url, provider, published_date, score = _coerce_triple(
                     raw_triple
                 )
+                if period and not url:
+                    continue
                 text_key = " ".join(text.lower().split())
                 if not text_key or text_key in seen_texts:
                     continue
@@ -2701,7 +2719,8 @@ async def search_web(
                 ranked_sources
             )
             budget_texts, budget_sources, dropped = fit_pairs_to_budget(
-                pooled_texts, pooled_sources, settings.MAX_EVIDENCE_CONTEXT_CHARS
+                pooled_texts, pooled_sources,
+                min(6000, settings.MAX_EVIDENCE_CONTEXT_CHARS) if period else settings.MAX_EVIDENCE_CONTEXT_CHARS
             )
             if dropped:
                 research_notes.append(

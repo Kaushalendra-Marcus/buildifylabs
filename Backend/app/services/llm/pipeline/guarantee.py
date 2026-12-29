@@ -485,7 +485,15 @@ def ensure_visuals(
             # the expandable sources section (web_sources), not a table.
             pass
     else:
-        figures = _figures_from_snippets(news_context, query)
+        from app.services.llm.context_budget import earnings_period
+        from_documents = any(
+            isinstance(source, dict) and source.get("provider") == "your_documents"
+            for source in web_sources or []
+        )
+        figures = _figures_from_snippets(
+            news_context, query,
+            answer=output.answer if from_documents or earnings_period(query or "") else None,
+        )
         # Explicit X-vs-Y steers to a comparison card first (never invented).
         comparison = _comparison_from_figures(figures, query)
         if comparison is not None:
