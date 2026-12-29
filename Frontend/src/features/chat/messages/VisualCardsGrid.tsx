@@ -18,7 +18,7 @@ import { VisualCard } from '../../../components/visuals/VisualCard';
 import { visualSubtitle } from '../../../components/visuals/visual-meta';
 import { PresentationDeck } from './PresentationDeck';
 
-const WIDE_VISUAL_TYPES = new Set(['graph', 'table']);
+const WIDE_VISUAL_TYPES = new Set(['graph', 'table', 'comparison']);
 
 export function VisualCardsGrid({ visuals }: { visuals: VisualOutput[] }) {
   const [presenting, setPresenting] = useState(false);

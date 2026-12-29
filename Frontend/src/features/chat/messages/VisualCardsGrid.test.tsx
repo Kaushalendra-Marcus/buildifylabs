@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { VisualOutput } from '../../../types/chat';
+import { normalizePipelineOutput, type VisualOutput } from '../../../types/chat';
 import { VisualCardsGrid } from './VisualCardsGrid';
 
 const visuals: VisualOutput[] = [
@@ -64,4 +64,25 @@ describe('VisualCardsGrid — InsightDeck card layer', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(present).toHaveFocus();
   });
+});
+
+it('switches annual comparisons without changing the units or inventing growth', async () => {
+  const user = userEvent.setup();
+  const response = normalizePipelineOutput({answer: 'Annual estimates', visuals: [{
+    visual_type: 'graph', title: 'Revenue estimates',
+    props: {
+      chart_type: 'line', labels: ['2024', '2025'], currency: 'USD',
+      datasets: [
+        { name: 'East', values: [1e9, 1.5e9] },
+        { name: 'West', values: [0, 1e9] },
+      ],
+    },
+  }] });
+  render(<VisualCardsGrid visuals={response!.visuals} />);
+  expect(screen.getByText('+50.0% vs 2024')).toBeInTheDocument();
+  expect(screen.getAllByText('$1.5B')).toHaveLength(2);
+  await user.click(screen.getByRole('button', { name: '2024' }));
+  expect(screen.getByRole('list', { name: '2024 comparison' })).toHaveTextContent('West$0');
+  expect(screen.queryByText(/% vs/)).not.toBeInTheDocument();
+  expect(screen.getByText('View trend across all years')).toBeInTheDocument();
 });

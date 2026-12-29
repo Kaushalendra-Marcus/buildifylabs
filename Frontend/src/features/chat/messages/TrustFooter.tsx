@@ -81,9 +81,9 @@ export function TrustFooter({
   scopeDowngraded = false,
 }: TrustFooterProps) {
   const [queryOpen, setQueryOpen] = useState(false);
-  const [flagState, setFlagState] = useState<'idle' | 'flagging' | 'flagged' | 'error'>(
-    'idle',
-  );
+  const [flagState, setFlagState] = useState<
+    'idle' | 'flagging' | 'flagged' | 'error'
+  >('idle');
 
   const showConfidence = isBoundedConfidence(confidence);
   const canFlag = Boolean(queryLogId);
@@ -101,23 +101,26 @@ export function TrustFooter({
     }
   }
 
-  const hasQueryReceipt = sqlQuery !== null || dataPreview !== null;
+  const hasQueryReceipt = Boolean(sqlQuery || dataPreview?.length);
 
   return (
     <div className="trust-footer">
-      <span className="trust-footer__sep" aria-hidden="true">
-        ·
-      </span>
-      <button
-        type="button"
-        className="trust-footer__action"
-        aria-expanded={queryOpen}
-        onClick={() => setQueryOpen((value) => !value)}
-      >
-        <Code2 size={14} aria-hidden="true" />
-        Show the query
-      </button>
-
+      {hasQueryReceipt && (
+        <>
+          <span className="trust-footer__sep" aria-hidden="true">
+            ·
+          </span>
+          <button
+            type="button"
+            className="trust-footer__action"
+            aria-expanded={queryOpen}
+            onClick={() => setQueryOpen((value) => !value)}
+          >
+            <Code2 size={14} aria-hidden="true" />
+            Show the query
+          </button>
+        </>
+      )}
       {showConfidence && (
         <>
           <span className="trust-footer__sep" aria-hidden="true">
@@ -187,7 +190,11 @@ export function TrustFooter({
             type="button"
             className="trust-footer__action"
             disabled={pinned}
-            title={pinned ? 'Already pinned to Reports' : 'Pin this answer to Reports'}
+            title={
+              pinned
+                ? 'Already pinned to Reports'
+                : 'Pin this answer to Reports'
+            }
             onClick={onPin}
           >
             {pinned ? (

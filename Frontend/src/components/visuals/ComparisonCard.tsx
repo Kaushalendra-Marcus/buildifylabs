@@ -23,28 +23,38 @@ export function ComparisonCard({ props }: { props: ComparisonProps }) {
     (max, group) => Math.max(max, Math.abs(group.value)),
     0,
   );
+  const paired =
+    groups.length >= 2 &&
+    groups[0].value === value &&
+    groups[1].value === baseline;
   const DeltaIcon = isUp ? ArrowUpRight : ArrowDownRight;
 
   return (
     <div className="visual-comparison">
-      <div className="visual-comparison__head">
-        <p className="visual-comparison__value" title={exact(value)}>
-          {formatCompactNumber(value)}
-        </p>
-        <p
-          className={`visual-comparison__delta ${
-            isUp
-              ? 'visual-comparison__delta--up'
-              : 'visual-comparison__delta--down'
-          }`}
-        >
-          <DeltaIcon size={13} aria-hidden="true" />
-          {deltaPct === null ? delta : `${deltaPct.toFixed(1)}%`}
-        </p>
+      <div className="versus-cards">
+        <div className="versus-stat">
+          <span>{paired ? groups[0].label : 'Current'}</span>
+          <p className="visual-comparison__value" title={exact(value)}>
+            {formatCompactNumber(value)}
+          </p>
+          <p
+            className={`visual-comparison__delta ${
+              isUp
+                ? 'visual-comparison__delta--up'
+                : 'visual-comparison__delta--down'
+            }`}
+          >
+            <DeltaIcon size={13} aria-hidden="true" />
+            {deltaPct === null ? delta : `${deltaPct.toFixed(1)}%`}
+          </p>
+        </div>
+        <div className="versus-stat">
+          <span>{paired ? groups[1].label : 'Comparison'}</span>
+          <strong title={exact(baseline)}>
+            {(paired ? '' : 'Baseline: ') + formatCompactNumber(baseline)}
+          </strong>
+        </div>
       </div>
-      <p className="visual-comparison__baseline" title={exact(baseline)}>
-        Baseline: {formatCompactNumber(baseline)}
-      </p>
       <ul className="visual-comparison__groups">
         {groups.map((group) => (
           <li key={group.label} className="visual-comparison__group">
@@ -59,7 +69,10 @@ export function ComparisonCard({ props }: { props: ComparisonProps }) {
                 }}
               />
             </span>
-            <span className="visual-comparison__group-value" title={exact(group.value)}>
+            <span
+              className="visual-comparison__group-value"
+              title={exact(group.value)}
+            >
               {formatCompactNumber(group.value)}
             </span>
           </li>

@@ -44,11 +44,17 @@ export function ChatWorkspace() {
   // Rail defaults: open on desktop (>=768px), collapsed by default <768px
   // (specs/14 §3). Only the initial value follows the viewport — the toggle is
   // the user's after that, persisted so a refresh keeps their space choice.
-  const [railOpen, setRailOpen] = useState<boolean>(initialRailOpen);
+  const [desktopRailOpen, setRailOpen] = useState<boolean>(initialRailOpen);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const railOpen = isNarrow ? drawerOpen : desktopRailOpen;
   const navOpen = useShellStore((state) => state.navOpen);
   const toggleNav = useShellStore((state) => state.toggleNav);
 
   const toggleRail = useCallback(() => {
+    if (isNarrow) {
+      setDrawerOpen(open => !open);
+      return;
+    }
     setRailOpen((open) => {
       const next = !open;
       try {
@@ -58,16 +64,9 @@ export function ChatWorkspace() {
       }
       return next;
     });
-  }, []);
+  }, [isNarrow]);
 
-  const closeRail = useCallback(() => {
-    try {
-      localStorage.setItem(RAIL_STORAGE_KEY, '0');
-    } catch {
-      /* ignore */
-    }
-    setRailOpen(false);
-  }, []);
+  const closeRail = useCallback(() => setDrawerOpen(false), []);
 
   // Modern space shortcut: Ctrl/⌘+B toggles chat history, Ctrl/⌘+Shift+B
   // (handled in AppShell) toggles global nav. Hide both => full-width focus

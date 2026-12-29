@@ -149,6 +149,7 @@ export function GraphCard({
   presentation = false,
 }: GraphCardProps) {
   const { chart_type, labels, datasets } = props;
+  const prefix = props.currency === 'USD' ? '$' : '';
   const data = buildRows(props);
   const chartHeight = presentation ? 440 : 240;
   const donutHeight = presentation ? 360 : 200;
@@ -253,11 +254,11 @@ export function GraphCard({
       />
       <YAxis
         tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
-        tickFormatter={(value: number) => formatCompactNumber(Number(value))}
+        tickFormatter={(value: number) => prefix + formatCompactNumber(Number(value))}
         tickMargin={8}
         tickLine={false}
         axisLine={false}
-        width={48}
+        width={prefix ? 62 : 48}
       />
       <Legend
         iconType="circle"
@@ -273,7 +274,7 @@ export function GraphCard({
       labelStyle={TOOLTIP_LABEL_STYLE}
       cursor={cursor}
       formatter={(value, name) => [
-        Number(value).toLocaleString(),
+        prefix + Number(value).toLocaleString(),
         name,
       ]}
     />

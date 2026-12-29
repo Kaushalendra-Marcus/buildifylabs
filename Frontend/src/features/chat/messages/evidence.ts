@@ -79,7 +79,7 @@ export interface ProcessStep {
 
 export function deriveProcessSteps(output: PipelineOutput): ProcessStep[] {
   const rows = output.data_preview ?? [];
-  const hasReceipt = output.sql_query !== null || output.data_preview !== null;
+  const hasReceipt = output.sql_query !== null || rows.length > 0;
   const webCount = output.web_sources?.length ?? 0;
   const signals =
     output.insights.length + output.root_causes.length + output.recommendations.length;

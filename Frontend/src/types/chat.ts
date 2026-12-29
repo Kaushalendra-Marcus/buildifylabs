@@ -71,7 +71,9 @@ function normalizeVisual(raw: unknown): VisualOutput | null {
     return {
       visual_type: type,
       title,
-      props: { chart_type: chartType as (typeof validChartTypes)[number], labels, datasets },
+      props: { chart_type: chartType as (typeof validChartTypes)[number], labels, datasets,
+        ...(props.currency === 'USD' ? { currency: 'USD' as const } : {}),
+      },
       subtitle: typeof item.subtitle === 'string' ? item.subtitle : null,
       provenance: (item.provenance as Record<string, unknown>) ?? null,
     };

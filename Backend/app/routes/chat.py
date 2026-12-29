@@ -904,6 +904,9 @@ async def _answer_request(
                 if _settings.ENABLE_DOCUMENT_QA else "Document search is disabled."
             )
             verified = fallback_output(reason=reason, confidence=0.0)
+        if effective_scope == "live_web":
+            from app.services.annual_ranking import annual_ranking
+            verified = annual_ranking(plan_query, news_context, web_sources)
         output = verified or await run_pipeline(
             user_query=request.query,
             db_data=rows,

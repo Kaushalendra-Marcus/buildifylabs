@@ -161,3 +161,26 @@ export function visualTypeLabel(type: VisualOutput['visual_type']): string {
       return 'Visual';
   }
 }
+
+export function isAnnualComparison({
+  labels,
+  datasets,
+  chart_type,
+}: GraphProps) {
+  return (
+    chart_type !== 'pie' &&
+    labels.length >= 2 &&
+    labels.length <= 10 &&
+    labels.every(
+      (label, i) =>
+        /^\d{4}$/.test(label) && (!i || +label === +labels[i - 1] + 1),
+    ) &&
+    datasets.length >= 2 &&
+    datasets.length <= 5 &&
+    datasets.every(
+      (d) =>
+        d.values.length === labels.length &&
+        d.values.every((v) => v !== null && Number.isFinite(v) && v >= 0),
+    )
+  );
+}

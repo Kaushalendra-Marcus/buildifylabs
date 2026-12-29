@@ -253,3 +253,22 @@ it('opens a PDF citation at the original page number in the source list', async 
   await user.click(screen.getByRole('link', { name: /Source 1/ }))
   expect(screen.getByText('Page 4')).toBeInTheDocument()
 })
+
+it('keeps raw search tables out of the main comparison and hides unsupported saved rankings', async () => {
+  const user = userEvent.setup()
+  useChatStore.getState().addAssistantMessage(makeOutput({
+    answer: 'Unsupported ranking',
+    sql_query: null, data_preview: [],
+    research_state: { canonical_query: 'compare ai revenues of last 3 years of top 3 companies' },
+    visuals: [
+      { visual_type: 'table', title: 'Figures cited', props: { columns: ['Figure', 'Context'], values: [['$2', 'Market cap']] } },
+      { visual_type: 'table', title: 'Recommended', props: { columns: ['Item', 'Source'], values: [['Article', 'Link']] } },
+    ],
+  }))
+  render(<MessageStream />)
+  expect(screen.queryByText('Unsupported ranking')).not.toBeInTheDocument()
+  expect(screen.queryByText('Show the query')).not.toBeInTheDocument()
+  expect(screen.getByText(/Market cap/)).not.toBeVisible()
+  await user.click(screen.getByText('Search excerpts'))
+  expect(screen.getByText(/Market cap/)).toBeVisible()
+})

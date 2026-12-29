@@ -1412,3 +1412,53 @@
 .message__answer-prose > ul { list-style: disc; }
 .message__answer-prose > ol { list-style: decimal; }
 .message__answer-prose li + li { margin-top: 0.3em; }
+
+/* A single answer surface, with supporting material below the main result. */
+.message--assistant-answer > .message__answer-prose {
+  max-width: 78ch;
+  text-wrap: pretty;
+  font-size: clamp(15px, 1.25vw, 18px);
+  line-height: 1.55;
+}
+.message--assistant-answer .visual-cards-grid__card { min-width: 0; }
+.message--assistant-answer .visual-cards-grid__card--wide { grid-column: 1 / -1; }
+.message--assistant-answer .visual-cards-grid__card:only-child:is([data-visual-type="comparison"],[data-visual-type="graph"]) {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+}
+.message--assistant-answer .visual-cards-grid__caption {
+  padding-bottom: 0;
+  border: none;
+}
+.message--assistant-answer .visual-deck:has(.visual-cards-grid__card:only-child) {
+  position: relative;
+}
+.message--assistant-answer .visual-deck:has(.visual-cards-grid__card:only-child) .visual-deck__toolbar {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: 1;
+}
+.message--assistant-answer .visual-deck:has(.visual-cards-grid__card:only-child) .visual-deck__label { display: none; }
+.message--assistant-answer .visual-cards-grid__card:only-child .visual-cards-grid__caption { padding-right: 100px; }
+.answer-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 14px;
+}
+.answer-evidence .evidence-block { width: auto; min-width: 0; max-width: 100%; }
+.answer-evidence .evidence-block:has([aria-expanded="true"]) { flex-basis: 100%; }
+.answer-evidence .evidence-toggle, .answer-excerpts summary {
+  font-family: var(--font-family);
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.answer-evidence .evidence-toggle > span[aria-hidden="true"], .message--assistant-answer .trust-footer__sep { display: none; }
+.answer-excerpts[open] summary { margin-bottom: 12px; }
+.message--assistant-answer .trust-footer { font-family: var(--font-family); gap: 10px 18px; }
+.message--assistant-answer .trust-footer__action { font-family: inherit; }

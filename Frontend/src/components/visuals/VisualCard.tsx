@@ -21,6 +21,8 @@ import type { VisualOutput } from '../../types/chat';
 import { AlertList } from './AlertList';
 import { BusinessSummaryTable } from './BusinessSummaryTable';
 import { ComparisonCard } from './ComparisonCard';
+import { SeriesComparison } from './SeriesComparison';
+import { isAnnualComparison } from './visual-meta';
 import { GraphCard } from './GraphCard';
 import { InsightCard } from './InsightCard';
 import { MetricCard } from './MetricCard';
@@ -39,6 +41,9 @@ export function VisualCard({ visual, presentation = false }: VisualCardProps) {
     case 'metric':
       return <MetricCard props={visual.props as MetricProps} />;
     case 'graph':
+      if (!presentation && isAnnualComparison(visual.props as GraphProps)) {
+        return <SeriesComparison graph={visual.props as GraphProps} title={visual.title} />;
+      }
       return (
         <GraphCard
           props={visual.props as GraphProps}

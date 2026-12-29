@@ -10,6 +10,7 @@
  *   6. TrustFooter — ALWAYS visible: show-the-query | confidence | flag
  *   7. News-context row — only when `news_context` is non-empty
  */
+import type { TableProps } from '../../../lib/schemas/visuals';
 import { SourceContext } from '../../../components/source-context';
 import { Newspaper } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -36,7 +37,8 @@ export function AssistantAnswer({
 }) {
   const sourceId = useId();
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  const sourceCount = output.web_sources?.length || deriveSources(output).length;
+  const sourceCount =
+    output.web_sources?.length || deriveSources(output).length;
   // Scope-downgrade disclosure: the backend records the kill-switch fallback
   // in research_state — surface it in the trust footer, never silently.
   const scopeDowngraded = output.research_state?.scope_downgraded === true;
@@ -48,28 +50,75 @@ export function AssistantAnswer({
     reports.some((r) => r.output.query_log_id === output.query_log_id);
   const pinned = justPinned || alreadyPinned;
 
+  // Older responses stored raw search excerpts as presentation slides.
+  // Keep the source numbering intact and move those excerpts behind a disclosure.
+  const excerpts = output.visuals.filter((v) => {
+    if (v.visual_type !== 'table') return false;
+    const columns = (v.props as TableProps).columns?.join('|');
+    return (
+      (v.title === 'Figures cited' && columns === 'Figure|Context') ||
+      (v.title === 'Recommended' && columns === 'Item|Source')
+    );
+  });
+  const visuals = output.visuals.filter((v) => !excerpts.includes(v));
+  const query = output.research_state?.canonical_query;
+  const unsupported =
+    visuals.length === 0 &&
+    excerpts.length > 0 &&
+    !/\[\d+\]/.test(output.answer) &&
+    typeof query === 'string' &&
+    /\btop\s+\d+\b/i.test(query) &&
+    /\brevenues?\b/i.test(query) &&
+    /\byears?\b/i.test(query);
   return (
     <div className="message message--assistant-answer">
       <AssistantIdentity />
-      <SourceContext.Provider value={{ id: sourceId, count: sourceCount, open: () => setSourcesOpen(true) }}>
-        <AnswerProse answer={output.answer} />
-        <VisualCardsGrid visuals={output.visuals} />
+      <SourceContext.Provider
+        value={{
+          id: sourceId,
+          count: sourceCount,
+          open: () => setSourcesOpen(true),
+        }}
+      >
+        <AnswerProse
+          answer={
+            unsupported
+              ? 'This ranking has no cited annual comparison. Run the comparison again to check the available years.'
+              : output.answer
+          }
+        />
+        <VisualCardsGrid visuals={visuals} />
+        {excerpts.length > 0 && (
+          <details className="answer-excerpts">
+            <summary>Search excerpts</summary>
+            <VisualCardsGrid visuals={excerpts} />
+          </details>
+        )}
       </SourceContext.Provider>
 
-      <DataSources output={output} sourceId={sourceId} open={sourcesOpen} onToggle={() => setSourcesOpen(!sourcesOpen)} />
-      <ProcessTrace output={output} />
+      <div className="answer-evidence">
+        <DataSources
+          output={output}
+          sourceId={sourceId}
+          open={sourcesOpen}
+          onToggle={() => setSourcesOpen(!sourcesOpen)}
+        />
+        <ProcessTrace output={output} />
 
-      <InsightsStrip
-        insights={output.insights}
-        rootCauses={output.root_causes}
-        recommendations={output.recommendations}
-      />
+        {!unsupported && (
+          <InsightsStrip
+            insights={output.insights}
+            rootCauses={output.root_causes}
+            recommendations={output.recommendations}
+          />
+        )}
+      </div>
 
       <TrustFooter
         queryLogId={output.query_log_id}
         sqlQuery={output.sql_query}
         dataPreview={output.data_preview}
-        confidence={output.confidence}
+        confidence={unsupported ? 0 : output.confidence}
         answeredAt={answeredAt}
         scopeDowngraded={scopeDowngraded}
         pinned={pinned}
@@ -79,9 +128,11 @@ export function AssistantAnswer({
         }}
       />
 
-      <FollowUpChips followups={output.followups ?? []} />
+      <FollowUpChips
+        followups={unsupported ? [query] : (output.followups ?? [])}
+      />
 
-      {output.news_context.length > 0 && (
+      {!unsupported && output.news_context.length > 0 && (
         <div className="news-context-row">
           <p className="news-context-row__label">
             <Newspaper size={13} aria-hidden="true" />

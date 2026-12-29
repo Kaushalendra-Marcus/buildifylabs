@@ -1996,6 +1996,16 @@ async def search_web(
         raw_text = " ".join(search_queries)
         time_sensitive = is_time_sensitive_query(raw_text)
 
+    from app.services.annual_ranking import ranking_window
+    ranking = ranking_window(raw_text)
+    if ranking:
+        from datetime import date as calendar_date
+        end = calendar_date.today().year
+        years = " ".join(str(y) for y in range(end - ranking[1], end))
+        search_queries = [f"AI segment revenue by company {years} annual revenue comparison table",
+                          *search_queries][:MAX_SEARCH_QUERIES]
+        # A sector label such as AI is not the ticker of a requested company.
+        entities = []
     period = earnings_period(raw_text)
     if period:
         # Keep the exact reporting period and segment in the first provider
@@ -2239,7 +2249,10 @@ async def search_web(
                 except Exception as exc:
                     logger.warning("Required-tools backstop failed: %s", exc)
 
-            if period:
+            if ranking:
+                entities = []
+                wants_snippets = wants_extract = True
+            if period or ranking:
                 # Current stock snapshots cannot answer archived release questions.
                 wants_snippets = True
                 wants_wiki = wants_market = wants_fundamentals = False
@@ -2424,7 +2437,7 @@ async def search_web(
                 text, url, provider, published_date, score = _coerce_triple(
                     raw_triple
                 )
-                if period and not url:
+                if (period or ranking) and not url:
                     continue
                 text_key = " ".join(text.lower().split())
                 if not text_key or text_key in seen_texts:

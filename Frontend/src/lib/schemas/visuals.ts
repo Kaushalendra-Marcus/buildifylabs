@@ -30,6 +30,7 @@ export interface MetricProps {
 }
 
 export interface GraphProps {
+  currency?: 'USD';
   chart_type: 'line' | 'bar' | 'pie' | 'area';
   labels: string[];
   datasets: { name: string; values: (number | null)[] }[];
