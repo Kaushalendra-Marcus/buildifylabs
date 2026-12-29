@@ -73,6 +73,7 @@ function normalizeVisual(raw: unknown): VisualOutput | null {
       title,
       props: { chart_type: chartType as (typeof validChartTypes)[number], labels, datasets,
         ...(props.currency === 'USD' ? { currency: 'USD' as const } : {}),
+        ...(props.currency === 'INR' ? { currency: 'INR' as const } : {}),
       },
       subtitle: typeof item.subtitle === 'string' ? item.subtitle : null,
       provenance: (item.provenance as Record<string, unknown>) ?? null,

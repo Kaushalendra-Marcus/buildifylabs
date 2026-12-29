@@ -108,10 +108,8 @@ describe('MessageStream — four message types (F3, specs/14 §4)', () => {
     expect(
       screen.getByRole('button', { name: 'Show the query' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('meter', { name: 'Confidence' })).toHaveAttribute(
-      'aria-valuenow',
-      '0.82',
-    )
+    expect(screen.queryByRole('meter')).toBeNull()
+    expect(screen.queryByText(/82%/)).toBeNull()
     expect(
       screen.getByRole('button', { name: 'Flag this answer' }),
     ).toBeInTheDocument()
@@ -364,31 +362,32 @@ describe('MessageStream — four message types (F3, specs/14 §4)', () => {
     expect(await screen.findByText("Thanks — we'll be in touch.")).toBeInTheDocument()
   })
 
-  it('shows the named cold-start state on a session first request', () => {
-    // Real flow: the composer appends the user message, THEN marks pending —
-    // so the cold-start card renders inside the (non-empty) list.
-    useChatStore.getState().addUserMessage('Why did revenue drop last week?')
-    useChatStore.getState().setPending('cold-start')
+  it('shows the actual server stage until the first streamed text', () => {
+    const store = useChatStore.getState()
+    store.addUserMessage('How did Q2 go?')
+    store.setPending('thinking')
+    store.setPendingStage('judging')
+    const {unmount} = render(<MessageStream />)
+    expect(screen.getByRole('status')).toHaveTextContent('Checking the evidence')
+    unmount()
+    store.appendStreamingText('Revenue rose')
     render(<MessageStream />)
-
-    expect(
-      screen.getByText('Waking up the server — first load can take up to a minute'),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('progressbar', { name: 'Waking up the server' })).toBeInTheDocument()
+    expect(screen.queryByText('Checking the evidence')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('Revenue rose')
   })
 
-  it('shows the small inline thinking indicator under the user message, distinct from cold start', () => {
-    useChatStore.getState().addUserMessage('How did Q2 go?')
-    useChatStore.getState().setPending('thinking')
+  it('explains weak evidence without displaying a probability', () => {
+    useChatStore.getState().addAssistantMessage(makeOutput({ confidence: 0.35 }))
     render(<MessageStream />)
+    expect(screen.getByText(/Review the query and sample rows/)).toBeVisible()
+    expect(screen.queryByRole('meter')).toBeNull()
+  })
 
-    expect(
-      screen.getByRole('status', { name: 'Assistant is thinking' }),
-    ).toBeInTheDocument()
-    // Distinct from §5.7 cold start: no named wake-up card.
-    expect(
-      screen.queryByText('Waking up the server — first load can take up to a minute'),
-    ).not.toBeInTheDocument()
+  it('uses a specific data warning if available', () => {
+    useChatStore.getState().addAssistantMessage(makeOutput({ confidence: 0.5,
+      research_state: { sql_sanity: [{message: 'Every value is empty.'}] } }))
+    render(<MessageStream />)
+    expect(screen.getByText('Every value is empty.')).toBeVisible()
   })
 
   it('routes a no-data fallback through the no-data messaging, not a generic empty', () => {
@@ -590,6 +589,7 @@ describe('MessageStream — intelligence styling', () => {
 
     expect(vi.mocked(sendQuery)).toHaveBeenCalledWith(
       expect.objectContaining({ query: 'Break it down by region?' }),
+      expect.any(Function),
     )
     const messages = useChatStore.getState().messages
     const userMsg = messages[messages.length - 2]

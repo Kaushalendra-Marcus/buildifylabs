@@ -377,3 +377,30 @@ it('can hide an outlier and keeps one company visible', async () => {
   await user.click(screen.getByRole('button',{name:'B'}))
   expect(screen.getByRole('button',{name:'A'})).toBeEnabled()
 })
+
+it('keeps rupees and precise amounts when switching pie to table', async () => {
+  const user = userEvent.setup()
+  render(<VisualCard visual={{
+    title: 'Revenue by category', visual_type: 'graph', provenance: {intent:'grouped_total'},
+    props:{chart_type:'pie', currency:'INR', labels:['Beverages','Other'],
+      datasets:[{name:'Revenue (SUM)',values:[722870,994700]}]},
+  }}/>)
+  expect(screen.getByText('42.1%')).toBeVisible()
+  expect(screen.getByText('₹722,870')).toBeVisible()
+  await user.click(screen.getByRole('button',{name:'Table'}))
+  expect(screen.getByRole('table')).toHaveTextContent('₹722,870')
+})
+
+it('provides the grouped trend as bars or an exact table without a pie', async () => {
+  const user = userEvent.setup()
+  render(<VisualCard visual={{
+    title:'Passengers by month', visual_type:'graph', provenance:{intent:'grouped_total'},
+    props:{chart_type:'line', labels:['1960-06','1960-07'],
+      datasets:[{name:'Passengers', values:[535000,622000]}]},
+  }}/>)
+  expect(screen.queryByRole('button',{name:'Pie'})).toBeNull()
+  await user.click(screen.getByRole('button',{name:'Bar'}))
+  expect(screen.getByRole('img',{name:/bar chart/})).toBeVisible()
+  await user.click(screen.getByRole('button',{name:'Table'}))
+  expect(screen.getByRole('table')).toHaveTextContent('622,000')
+})

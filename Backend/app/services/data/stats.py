@@ -25,9 +25,11 @@ from typing import List, Optional
 
 import pandas as pd
 
+from app.services.data.dates import infer_dates
+
 
 def is_measure(column: str) -> bool:
-    return column.lower() != "id" and not column.lower().endswith("_id")
+    return column.lower() not in {"id", "year", "calendar_year", "fiscal_year"} and not column.lower().endswith("_id")
 
 
 def uses_mean(column: str) -> bool:
@@ -96,10 +98,7 @@ def _coerce_date_columns(df: pd.DataFrame) -> pd.DataFrame:
             or pd.api.types.is_string_dtype(df[col])
         ):
             continue
-        probe = pd.to_datetime(df[col], errors="coerce")
-        present = int(df[col].notna().sum())
-        if present and int(probe.notna().sum()) >= max(1, int(0.5 * present)):
-            df[col] = probe
+        df[col] = infer_dates(df[col])
     return df
 
 

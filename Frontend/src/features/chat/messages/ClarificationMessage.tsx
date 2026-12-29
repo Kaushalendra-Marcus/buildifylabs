@@ -87,7 +87,7 @@ export function ClarificationMessage({ output }: { output: PipelineOutput }) {
         source_scope: scope,
         ...documentFilter(scope),
         thread_id: conversationId ?? undefined,
-      });
+      }, (stage) => active() && useChatStore.getState().setPendingStage(stage));
       if (!active()) return;
       useQuotaStore.getState().recordQuestion();
       addAssistantMessage(response, conversationId);

@@ -94,14 +94,13 @@ describe('Evidence stack — sources, citations, process', () => {
     expect(screen.queryByText(/\d+ms/)).not.toBeInTheDocument()
   })
 
-  it('shows the amber processing card (not bare dots) while thinking', () => {
+  it('shows one status without invented progress before the server responds', () => {
     useChatStore.getState().addUserMessage('Why did revenue drop last week?')
     useChatStore.getState().setPending('thinking')
     render(<MessageStream />)
 
-    expect(screen.getByRole('status', { name: 'Assistant is thinking' })).toBeInTheDocument()
-    expect(screen.getByText('Processing')).toBeInTheDocument()
-    expect(screen.getByText('running..')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Reading your question')
+    expect(screen.queryByText('running..')).toBeNull()
   })
 
   it('exposes provenance ids on source cards matching backend evidence indices', async () => {

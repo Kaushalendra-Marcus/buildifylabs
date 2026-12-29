@@ -13,8 +13,6 @@ import { sessionGuard } from './../../lib/account-storage';
  *   5.4  Send disabled ONLY when the input is empty — never by quota: the
  *        send happens and the 429 surfaces as a proper notice (§5.6)
  *   5.6  the two quota-429 states are store notices rendered in the stream
- *   5.7  cold start: the session's first request marks pending as
- *        `cold-start` (named wake-up state, distinct from thinking)
  */
 import { ArrowUp, SendHorizontal, Paperclip, Database, Globe, Layers } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -34,9 +32,6 @@ import { WINDOW_MS, useQuotaStore } from './quota-store';
 import { QuotaChip } from './QuotaChip';
 import { UploadPopover } from './UploadPopover';
 import './composer.css';
-
-/** First request of a session only (§5.7) — plain module flag, resets on reload. */
-let coldStartSeen = false;
 
 const SCOPE_SEGMENTS: Array<{ value: SourceScope; label: string }> = [
   { value: 'own_data', label: 'Your data' },
@@ -109,9 +104,7 @@ export function Composer() {
     // Guard: identical for the button/submit and the Enter key, and only for
     // non-empty text. A 429 flows through as a quota notice in the stream —
     // the input never gets locked by quota (§5.4/§5.6).
-    const pending: PendingKind =
-      scope === 'live_web' ? 'searching' : coldStartSeen ? 'thinking' : 'cold-start';
-    coldStartSeen = true;
+    const pending: PendingKind = scope === 'live_web' ? 'searching' : 'thinking';
     useChatStore.getState().setPending(pending);
     useChatStore.getState().clearStreamingText();
     useChatStore
@@ -121,18 +114,6 @@ export function Composer() {
     const conversationId = useChatStore.getState().activeConversationId;
 
     try {
-      if (scope === 'live_web') {
-        window.setTimeout(() => {
-          if (active() && useChatStore.getState().pending === 'searching') {
-            useChatStore.getState().setPending('judging');
-          }
-        }, 700);
-        window.setTimeout(() => {
-          if (active() && useChatStore.getState().pending === 'judging') {
-            useChatStore.getState().setPending('thinking');
-          }
-        }, 1400);
-      }
       const output = await sendQuery(
         {
           query: text,

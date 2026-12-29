@@ -131,6 +131,7 @@ function provenanceContext(visual: VisualOutput): string | null {
  * empty shell when no honest subtitle exists.
  */
 export function visualSubtitle(visual: VisualOutput): string | null {
+  if (visual.provenance?.intent === "grouped_total") return null;
   const explicit = visual.subtitle?.trim();
   if (explicit) return explicit;
   if (visual.visual_type === 'graph') {
@@ -183,4 +184,8 @@ export function isAnnualComparison({
         d.values.every((v) => v !== null && Number.isFinite(v) && v >= 0),
     )
   );
+}
+
+export function currencyPrefix(currency: GraphProps['currency']) {
+  return currency === 'INR' ? '₹' : currency === 'USD' ? '$' : '';
 }

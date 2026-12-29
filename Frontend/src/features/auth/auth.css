@@ -183,9 +183,19 @@
 
 .auth-brand .brand-tile {
   --tile: 42px;
+  width: var(--tile);
+  height: var(--tile);
+  overflow: hidden;
   grid-row: 1 / 3;
   border-radius: 12px;
   background: #000;
+}
+
+.auth-brand .brand-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .auth-brand__name {

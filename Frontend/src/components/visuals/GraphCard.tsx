@@ -29,6 +29,7 @@ import {
   YAxis,
 } from 'recharts';
 import type { GraphProps } from '../../lib/schemas/visuals';
+import { currencyPrefix } from './visual-meta';
 import { formatCompactNumber } from '../../lib/format';
 
 const DATASET_COLORS = [
@@ -137,7 +138,7 @@ export function GraphCard({
 }: GraphCardProps) {
   const { chart_type, labels, datasets } = props;
   const [hidden, setHidden] = useState<string[]>([]);
-  const prefix = props.currency === 'USD' ? '$' : '';
+  const prefix = currencyPrefix(props.currency);
   const data = buildRows(props);
   const chartHeight = presentation ? 440 : 240;
   const donutHeight = presentation ? 360 : 200;
@@ -168,6 +169,7 @@ export function GraphCard({
           <ResponsiveContainer width="100%" height={donutHeight}>
             <PieChart>
               <Pie
+                isAnimationActive={false}
                 data={pieData}
                 dataKey="value"
                 nameKey="name"
@@ -187,7 +189,7 @@ export function GraphCard({
               <Tooltip
                 contentStyle={TOOLTIP_STYLE}
                 labelStyle={TOOLTIP_LABEL_STYLE}
-                formatter={(value) => Number(value).toLocaleString()}
+                formatter={(value) => prefix + Number(value).toLocaleString()}
               />
             </PieChart>
           </ResponsiveContainer>
@@ -196,8 +198,8 @@ export function GraphCard({
             style={{ height: donutHeight }}
             aria-hidden="true"
           >
-            <span className="visual-donut__total" title={total.toLocaleString()}>
-              {formatCompactNumber(total)}
+            <span className="visual-donut__total" title={prefix + total.toLocaleString()}>
+              {prefix}{formatCompactNumber(total)}
             </span>
             <span className="visual-donut__caption">total</span>
           </div>
@@ -207,6 +209,7 @@ export function GraphCard({
             <li key={`${slice.name}-${index}`}>
               <i aria-hidden="true" style={{ background: pieColor(index) }} />
               <span className="visual-donut__legend-name">{slice.name}</span>
+              <span>{prefix}{slice.value.toLocaleString()}</span>
               <span className="visual-donut__legend-value">
                 {total > 0
                   ? `${((slice.value / total) * 100).toFixed(1)}%`
@@ -223,6 +226,12 @@ export function GraphCard({
   const shownCount = visibleDatasets.filter(d => !hidden.includes(d.name)).length;
   const hiddenSeriesCount = datasets.length - visibleDatasets.length;
 
+  const monthly = labels.every(label => /^\d{4}-(0[1-9]|1[0-2])$/.test(label));
+  const sameYear = monthly && labels.every(label => label.slice(0, 4) === labels[0].slice(0, 4));
+  const monthLabel = (label: string, year: boolean) => monthly
+    ? new Date(label + '-01T00:00:00Z').toLocaleDateString('en-US', {
+        month: 'short', year: year ? 'numeric' : undefined, timeZone: 'UTC',
+      }) : label;
   const axes = (
     <>
       <CartesianGrid
@@ -232,6 +241,9 @@ export function GraphCard({
       />
       <XAxis
         dataKey="label"
+        tickFormatter={label => monthLabel(label, !sameYear)}
+        interval="preserveStartEnd"
+        minTickGap={10}
         tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
         tickMargin={9}
         tickLine={false}
@@ -245,7 +257,7 @@ export function GraphCard({
         axisLine={false}
         width={prefix ? 62 : 48}
       />
-      {!companySources && <Legend
+      {!companySources && visibleDatasets.length > 1 && <Legend
         iconType="circle"
         iconSize={8}
         wrapperStyle={{ fontSize: 12, paddingTop: 10 }}
@@ -258,9 +270,10 @@ export function GraphCard({
       contentStyle={TOOLTIP_STYLE}
       labelStyle={TOOLTIP_LABEL_STYLE}
       cursor={cursor}
+      labelFormatter={label => monthLabel(String(label), true)}
       formatter={(value, name) => [
         prefix + Number(value).toLocaleString(),
-        name,
+        String(name).replace(/\s*\(SUM\)$/i, ''),
       ]}
     />
   );
@@ -287,13 +300,14 @@ export function GraphCard({
             {tooltip(LINE_CURSOR)}
             {visibleDatasets.map((dataset, index) => (
               <Line
+                isAnimationActive={false}
                 key={`${dataset.name}-${index}`}
-                type={labels.length <= 10 ? "linear" : "monotone"}
+                type={labels.length <= 12 ? "linear" : "monotone"}
                 dataKey={dataset.name}
                 hide={hidden.includes(dataset.name)}
                 stroke={DATASET_COLORS[index % DATASET_COLORS.length]}
                 strokeWidth={2.5}
-                dot={labels.length <= 10 ? { r: 3, fill: DATASET_COLORS[index % DATASET_COLORS.length] } : false}
+                dot={labels.length <= 12 ? { r: 3, fill: DATASET_COLORS[index % DATASET_COLORS.length] } : false}
                 connectNulls={false}
                 activeDot={{ r: 4, strokeWidth: 0 }}
               />
@@ -308,6 +322,7 @@ export function GraphCard({
             {tooltip(BAR_CURSOR)}
             {visibleDatasets.map((dataset, index) => (
               <Bar
+                isAnimationActive={false}
                 key={`${dataset.name}-${index}`}
                 dataKey={dataset.name}
                 hide={hidden.includes(dataset.name)}
@@ -326,6 +341,7 @@ export function GraphCard({
             {tooltip(LINE_CURSOR)}
             {visibleDatasets.map((dataset, index) => (
               <Area
+                isAnimationActive={false}
                 key={`${dataset.name}-${index}`}
                 type="monotone"
                 dataKey={dataset.name}

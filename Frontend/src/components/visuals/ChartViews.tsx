@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChartColumn, ChartLine, ChartPie, Table2 } from 'lucide-react';
 import type { GraphProps, TableProps } from '../../lib/schemas/visuals';
+import { currencyPrefix } from './visual-meta';
 import { GraphCard } from './GraphCard';
 import { BusinessSummaryTable } from './BusinessSummaryTable';
 
@@ -81,21 +82,34 @@ export function AnnualViews({ table, title }: { table: TableProps; title: string
   );
 }
 
-export function CategoryViews({ graph, title }: { graph: GraphProps; title: string }) {
+export function CategoryViews({ graph, title, grouped }: {
+  graph: GraphProps; title: string; grouped: boolean;
+}) {
   const [override, select] = useState<View | null>(null);
   const { labels, datasets, chart_type } = graph;
   const series = datasets[0];
+  const trend = grouped && chart_type === 'line';
   const additive = chart_type === 'pie' ||
     (chart_type === 'bar' && /\(SUM\)$/i.test(series?.name ?? ''));
-  if (!additive || datasets.length !== 1 || labels.length < 2 ||
-      series.values.some(v => v === null || v < 0) || !series.values.some(v => v && v > 0)) {
+  if (datasets.length !== 1 || labels.length < 2 || (!trend && (!additive ||
+      series.values.some(v => v === null || v < 0) || !series.values.some(v => v && v > 0)))) {
     return <GraphCard props={graph} title={title} />;
   }
-  const view = override === 'pie' || override === 'bar' ? override : chart_type;
+  const views: View[] = trend ? ['line', 'bar', 'table'] : ['bar', 'pie', 'table'];
+  const view = override && views.includes(override) ? override : chart_type;
+  const prefix = currencyPrefix(graph.currency);
   return (
     <>
-      <ViewPicker views={['bar', 'pie']} selected={view} onChange={select} />
-      <GraphCard props={{ ...graph, chart_type: view }} title={title} />
+      <ViewPicker views={views} selected={view} onChange={select} />
+      {view === 'table' ? (
+        <BusinessSummaryTable props={{
+          columns: [title.split(' by ')[1] || 'Group', series.name.replace(/\s*\(SUM\)$/i, '')],
+          values: labels.map((label, i) => {
+            const value = series.values[i];
+            return [label, value == null ? '—' : prefix + value.toLocaleString('en-US', {maximumFractionDigits: 10})];
+          }),
+        }} />
+      ) : <GraphCard props={{ ...graph, chart_type: view }} title={title} />}
       {view === 'pie' && <small>Share of the displayed total</small>}
     </>
   );

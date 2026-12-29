@@ -2,13 +2,12 @@
  * TrustFooter (4.2 step 4) — ALWAYS visible on a normal answer (never on
  * fallback/clarification), three affordances in one row (specs/10 §2):
  *   - "Show the query" — expands the SQL + raw data slice behind the answer
- *   - Confidence — a small labeled meter, rendered ONLY while the value is
- *     schema-bounded to 0..1 (specs/14 §4.2; never show a raw unbounded value)
+ *   - An actionable note when evidence is uncertain.
  *   - "Flag this answer" — feeds `POST /chat/flag` → `QueryLogs`. Disabled
  *     with a tooltip (never hidden) when there is no query-log to flag.
  */
 import { useState } from 'react';
-import { Check, Code2, Flag, Pin } from 'lucide-react';
+import { Info, Check, Code2, Flag, Pin } from 'lucide-react';
 import { flagAnswer } from '../../../api/chat';
 import { formatTime } from '../../../lib/format';
 
@@ -16,7 +15,7 @@ interface TrustFooterProps {
   queryLogId: string | null;
   sqlQuery: string | null;
   dataPreview: Array<Record<string, unknown>> | null;
-  confidence: number;
+  caution?: string;
   answeredAt?: number;
   /** Pin-to-reports affordance (ReportsPage). Absent = chat outside pin scope. */
   pinned?: boolean;
@@ -26,16 +25,6 @@ interface TrustFooterProps {
    *  (`research_state.scope_downgraded`). Rendered as an honest inline notice —
    *  never a silent scope switch. */
   scopeDowngraded?: boolean;
-}
-
-function isBoundedConfidence(value: number): boolean {
-  return Number.isFinite(value) && value >= 0 && value <= 1;
-}
-
-function confidenceBand(value: number): string {
-  if (value >= 0.7) return 'High';
-  if (value >= 0.4) return 'Medium';
-  return 'Low';
 }
 
 /** Compact raw-row slice — the "receipt" behind the answer (specs/10 §2). */
@@ -74,7 +63,7 @@ export function TrustFooter({
   queryLogId,
   sqlQuery,
   dataPreview,
-  confidence,
+  caution,
   answeredAt,
   pinned = false,
   onPin,
@@ -85,7 +74,6 @@ export function TrustFooter({
     'idle' | 'flagging' | 'flagged' | 'error'
   >('idle');
 
-  const showConfidence = isBoundedConfidence(confidence);
   const canFlag = Boolean(queryLogId);
 
   async function handleFlag() {
@@ -121,31 +109,11 @@ export function TrustFooter({
           </button>
         </>
       )}
-      {showConfidence && (
-        <>
-          <span className="trust-footer__sep" aria-hidden="true">
-            ·
-          </span>
-          <div className="trust-footer__confidence">
-            <span className="trust-footer__confidence-label">Confidence</span>
-            <div
-              className="trust-footer__confidence-track"
-              role="meter"
-              aria-label="Confidence"
-              aria-valuemin={0}
-              aria-valuemax={1}
-              aria-valuenow={confidence}
-            >
-              <div
-                className="trust-footer__confidence-fill"
-                style={{ width: `${confidence * 100}%` }}
-              />
-            </div>
-            <span className="trust-footer__confidence-value">
-              {confidenceBand(confidence)} · {Math.round(confidence * 100)}%
-            </span>
-          </div>
-        </>
+      {caution && (
+        <span className="trust-footer__caution" role="note">
+          <Info size={15} aria-hidden="true" />
+          {caution}
+        </span>
       )}
 
       {scopeDowngraded && (

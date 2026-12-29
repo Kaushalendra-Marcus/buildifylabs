@@ -3,17 +3,17 @@
 /* The chat route also owns the surrounding navigation and body-level dialogs.
    The effective appearance follows both OS changes and the manual toggle. */
 :root:has(.chat-workspace[data-appearance='dark']) {
-  --surface-page: #111315;
-  --surface-card: #1b1e21;
-  --surface-raised: #24282c;
-  --text-primary: #f1f2f3;
-  --text-secondary: #c4c7cb;
-  --text-muted: #a0a4aa;
-  --accent: #ff9863;
-  --accent-hover: #ffb88c;
-  --accent-strong: #ffd4b8;
+  --surface-page: #141516;
+  --surface-card: #1b1d1e;
+  --surface-raised: #242628;
+  --text-primary: #f4f4f2;
+  --text-secondary: #c1c5c7;
+  --text-muted: #989fa4;
+  --accent: #85d9c4;
+  --accent-hover: #a2e7d6;
+  --accent-strong: #c8f4e9;
   --on-accent: #141619;
-  --focus-ring: #ff945955;
+  --focus-ring: #85d9c444;
   --border-subtle: #ffffff13;
   --border-default: #ffffff21;
   --border-strong: #ffffff38;
@@ -21,8 +21,8 @@
   --fill-active: #ffffff16;
   --elevation-card: none;
   --elevation-raised: 0 8px 30px #0004;
-  --chart-pie-1: #ff9962;
-  --chart-pie-2: #68c5ad;
+  --chart-pie-1: #7bd3bc;
+  --chart-pie-2: #f5ad78;
   --chart-pie-3: #8cb9ef;
   --chart-pie-4: #d29192;
   --chart-pie-5: #a2abae;
@@ -33,7 +33,7 @@
   scrollbar-color: #494b50 transparent;
 
   .app-shell__sidebar, .history-rail {
-    background: #0c0e10;
+    background: #101112;
     backdrop-filter: none;
   }
 
@@ -67,9 +67,7 @@
     backdrop-filter: none;
   }
 
-  .app-shell__sidebar-footer > .plan-badge,
-  .process-card--running .bl-boxloader,
-  .process-card--running .process-card__running { display: none; }
+  .app-shell__sidebar-footer > .plan-badge { display: none; }
 
   .chat-workspace__focus-hint {
     font-family: inherit;
@@ -118,10 +116,10 @@
   /* Keep the conversation open. Only structured results need a frame. */
   .message-stream__list { max-width: 880px; gap: 28px; }
   .message__user-bubble {
-    background: #25292d;
+    background: #282b2d;
     border: none;
     border-radius: 18px 18px 5px 18px;
-    box-shadow: inset 0 1px #ffffff0a;
+    box-shadow: none;
     color: var(--text-primary);
     overflow-wrap: anywhere;
   }
@@ -193,7 +191,7 @@
   .score-track {
     height: 7px;
     border-radius: 2px;
-    mask-image: repeating-linear-gradient(to right, black 0 calc(2.5% - 1.5px), transparent calc(2.5% - 1.5px) 2.5%);
+    mask-image: none;
   }
   .score-track > span { opacity: .74; }
   .score-list li:first-child .score-track > span { opacity: 1; }
@@ -207,7 +205,11 @@
     border-color: var(--border-default);
   }
 
-  .message--assistant-answer .visual-deck:has(.visual-cards-grid__card:only-child[data-visual-type='table']) .visual-deck__toolbar {
+  .message--assistant-answer .visual-cards-grid__card:only-child[data-visual-type='graph'] {
+    padding: clamp(14px, 2vw, 22px);
+  }
+
+  .message--assistant-answer .visual-deck:has(.visual-cards-grid__card:only-child:is([data-visual-type='table'], [data-visual-type='graph'])) .visual-deck__toolbar {
     top: 14px;
     right: 14px;
   }
@@ -254,23 +256,37 @@
     }
   }
   .trust-footer__action { font-weight: 500; }
-  .trust-footer__confidence-track { width: 56px; }
+  .trust-footer__action, .evidence-toggle { color: var(--text-muted); }
+  .trust-footer__action:hover, .evidence-toggle:hover { color: var(--text-primary); }
+  .answer-evidence .evidence-badge {
+    border: 0;
+    border-radius: 5px;
+    background: var(--fill-hover);
+    font: 500 12px var(--font-family);
+    color: var(--text-secondary);
+  }
+  .trust-footer__caution svg { color: #f5bd83; }
+  .message__answer-prose { color: #e2e5e5; }
+  .message__answer-prose strong { color: var(--text-primary); }
+  .visual-deck__present, .chart-views button { font-weight: 500; }
+  .chart-views button[aria-pressed='true'] { color: var(--accent); }
+  .answer-progress { color: var(--text-secondary); }
   .answer-evidence { padding-top: 12px; }
 
   /* One input surface, with a quiet source selector and visible send icon. */
   .composer { border: none; }
   .composer__form {
     max-width: 832px;
-    border-radius: 21px;
-    border: 1px solid #ffffff26;
-    box-shadow: inset 0 1px #ffffff07, 0 10px 24px #0002;
-    background: #1d2023;
+    border-radius: 18px;
+    border: 1px solid var(--border-default);
+    box-shadow: none;
+    background: #202224;
     padding: 8px;
   }
 
   .composer__form:focus-within {
     border-color: color-mix(in srgb, var(--accent) 48%, var(--border-subtle));
-    box-shadow: 0 0 0 3px #ff98630a;
+    box-shadow: 0 0 0 3px #85d9c40a;
   }
   .composer__top { margin: 0 0 4px; padding: 0; gap: 4px; }
   .composer__scope, .quota-chip, .composer__row, .composer__row:focus-within {
@@ -291,7 +307,7 @@
     color: var(--text-secondary);
   }
   .composer__scope-segment[aria-pressed='true'] {
-    background: #ff986317;
+    background: var(--fill-active);
     color: var(--accent);
     box-shadow: none;
   }
@@ -307,7 +323,7 @@
   .composer__send:hover:not(:disabled) { background: var(--accent-hover); transform: none; }
   .composer__send:disabled {
     opacity: 1;
-    background: #373b41;
+    background: #34383a;
     color: var(--text-secondary);
   }
   .composer__send svg { flex-shrink: 0; width: 21px; height: 21px; stroke-width: 2.4; }

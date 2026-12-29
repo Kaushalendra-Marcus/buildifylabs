@@ -7,7 +7,7 @@
  *   3. DataSources — expandable "· N sources" receipt (your-data + live web)
  *   4. ProcessTrace — expandable "· Process · N steps" (derived, no fake ms)
  *   5. InsightsStrip — collapsed "· Insights · N items", hedged copy
- *   6. TrustFooter — ALWAYS visible: show-the-query | confidence | flag
+ *   6. TrustFooter — ALWAYS visible: show-the-query | evidence limits | flag
  *   7. News-context row — only when `news_context` is non-empty
  */
 import type { TableProps } from '../../../lib/schemas/visuals';
@@ -25,6 +25,18 @@ import { InsightsStrip } from './InsightsStrip';
 import { TrustFooter } from './TrustFooter';
 import { deriveSources } from './evidence';
 import { useReportsStore } from '../../reports/reports-store';
+
+function evidenceCaution(output: PipelineOutput, sourceCount: number) {
+  if (!(output.confidence >= 0 && output.confidence < 0.7)) return;
+  const notes = output.research_state?.sql_sanity;
+  if (Array.isArray(notes) && typeof notes[0]?.message === 'string') return notes[0].message;
+  if (output.sql_query && output.data_preview?.length) {
+    return 'This result is uncertain. Review the query and sample rows.';
+  }
+  return sourceCount
+    ? 'Some details are uncertain. Check the sources before relying on them.'
+    : 'No supporting source is available. Check the details independently.';
+}
 
 export function AssistantAnswer({
   output,
@@ -111,7 +123,7 @@ export function AssistantAnswer({
         queryLogId={output.query_log_id}
         sqlQuery={output.sql_query}
         dataPreview={output.data_preview}
-        confidence={unsupported ? 0 : output.confidence}
+        caution={unsupported ? undefined : evidenceCaution(output, sourceCount)}
         answeredAt={answeredAt}
         scopeDowngraded={scopeDowngraded}
         pinned={pinned}

@@ -17,6 +17,8 @@ import re
 
 import numpy as np
 import pandas as pd
+
+from app.services.data.dates import infer_dates
 import sqlalchemy as sa
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -92,10 +94,7 @@ def _coerce_dates(df: pd.DataFrame) -> pd.DataFrame:
     for col in df.columns:
         if not _is_text_dtype(df[col]):
             continue
-        probe = pd.to_datetime(df[col], errors="coerce")
-        present = int(df[col].notna().sum())
-        if present and int(probe.notna().sum()) >= max(1, int(0.5 * present)):
-            df[col] = probe
+        df[col] = infer_dates(df[col])
     return df
 
 

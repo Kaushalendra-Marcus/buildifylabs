@@ -50,6 +50,7 @@ STRICT RULES:
 - Only generate SELECT queries
 - Never generate DROP, DELETE, UPDATE, ALTER, INSERT
 - Never use SELECT *
+- For a line chart with a peak question, return ALL periods ordered by time, never LIMIT 1.
 - Always include LIMIT 100
 - Use only tables and columns provided
 - Return only raw SQL

@@ -1945,7 +1945,7 @@ async def search_web(
     query: Union[str, list[str]],
     company_name: Optional[str] = None,
     prior_clarification: Optional[str] = None,
-    planned_tools: Optional[list[str]] = None,
+    planned_tools: Optional[Union[list[str], asyncio.Task[list[str]]]] = None,
     prior_query: Optional[str] = None,
     *,
     user_id: Optional[str] = None,
@@ -1996,6 +1996,11 @@ async def search_web(
         entities = []
         raw_text = " ".join(search_queries)
         time_sensitive = is_time_sensitive_query(raw_text)
+
+    # The planner is already running. Rewriting needs only the user input,
+    # so join the plan here, before cache lookup and tool selection.
+    if isinstance(planned_tools, asyncio.Task):
+        planned_tools = await planned_tools
 
     from app.services.annual_ranking import ranking_window
     from app.services.leaderboards import TESTS, leaderboard_request, select_boards

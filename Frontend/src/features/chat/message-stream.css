@@ -384,38 +384,16 @@
   cursor: not-allowed;
 }
 
-.trust-footer__confidence {
-  display: inline-flex;
+.trust-footer__caution {
+  display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.trust-footer__confidence-label {
-  color: var(--text-muted);
-}
-
-.trust-footer__confidence-track {
-  position: relative;
-  width: 90px;
-  height: 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text-muted) 25%, transparent);
-  overflow: hidden;
-}
-
-.trust-footer__confidence-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  height: 100%;
-  background: var(--success);
-  border-radius: 999px;
-}
-
-.trust-footer__confidence-value {
-  min-width: 34px;
+  gap: 7px;
+  flex-basis: 100%;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
 }
+.trust-footer__caution svg { flex: none; color: var(--accent); }
 
 .trust-footer__time {
   margin-left: auto;
@@ -826,60 +804,31 @@
   color: var(--danger);
 }
 
-/* ---------- F5 §5.7 cold start: named, determinate-feeling, first load only ---------- */
-
-.cold-start-notice {
-  align-self: stretch;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--surface-card);
-  border: 1px solid color-mix(in srgb, var(--text-muted) 25%, transparent);
-  color: var(--text-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.cold-start-notice__row {
-  display: flex;
+.answer-progress {
+  display: inline-flex;
+  align-self: flex-start;
   align-items: center;
-  gap: 8px;
-  font-size: var(--font-size-caption);
+  gap: 10px;
+  min-height: 36px;
+  font-size: 14px;
+  color: var(--text-secondary);
 }
-
-.cold-start-notice__row svg {
-  color: var(--accent);
-  flex: none;
+.answer-progress svg { color: var(--accent); }
+.answer-progress__pulse { display: flex; align-items: center; gap: 3px; }
+.answer-progress__pulse i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
 }
-
-.cold-start-notice__progress {
-  height: 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text-muted) 25%, transparent);
-  overflow: hidden;
+@media (prefers-reduced-motion: no-preference) {
+  .answer-progress__pulse i { animation: answer-pulse 1.25s ease-in-out infinite; }
+  .answer-progress__pulse i:nth-child(2) { animation-delay: 150ms; }
+  .answer-progress__pulse i:nth-child(3) { animation-delay: 300ms; }
 }
-
-.cold-start-notice__progress-bar {
-  height: 100%;
-  width: 40%;
-  border-radius: 999px;
-  background: var(--accent);
-  animation: cold-start-sweep 1.4s ease-in-out infinite;
-}
-
-@keyframes cold-start-sweep {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(350%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cold-start-notice__progress-bar {
-    animation: none;
-  }
+@keyframes answer-pulse {
+  0%, 70%, 100% { opacity: .35; }
+  35% { opacity: 1; transform: translateY(-2px); }
 }
 
 /* ---------- F6 §6 empty thread — two invites, no upload affordance for guests ---------- */
@@ -1197,15 +1146,6 @@
   gap: 8px;
 }
 
-.process-card__eyebrow {
-  margin: 0;
-  font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace);
-  font-size: var(--font-size-xs);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
 .process-card__row {
   display: flex;
   align-items: center;
@@ -1221,28 +1161,6 @@
   width: 18px;
   height: 18px;
   color: var(--success);
-}
-
-.process-card__status--active {
-  color: var(--accent);
-}
-
-.process-card__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  opacity: 0.5;
-}
-
-.process-card__spinner {
-  animation: process-spin 1s linear infinite;
-}
-
-@keyframes process-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .process-card__label {
@@ -1263,74 +1181,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 55%;
-}
-
-.process-card__running {
-  margin-left: auto;
-  flex: none;
-  font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace);
-  font-size: 11px;
-  color: var(--accent);
-}
-
-.process-card--running {
-  align-self: stretch;
-  /* The docked blocks figure flies outside its layout box mid-cycle —
-   * clip at the card edge so the stream stays tidy. */
-  overflow: hidden;
-}
-
-.process-card__body {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.process-card__steps {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.process-card__body .bl-boxloader {
-  margin-right: 8px;
-}
-
-@media (max-width: 560px) {
-  /* Mini loading row on phones: only the active step shows (single
-     spinner + label); eyebrow and BoxLoader hide. */
-  .process-card {
-    padding: 8px 12px;
-    gap: 0;
-  }
-  .process-card__eyebrow {
-    display: none;
-  }
-  .process-card__body {
-    gap: 10px;
-  }
-  .process-card__body .bl-boxloader {
-    display: none;
-  }
-  .process-card__steps {
-    gap: 0;
-  }
-  .process-card__row {
-    display: none;
-  }
-  .process-card__row:has(.process-card__status--active) {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .process-card__spinner {
-    animation: none;
-  }
 }
 
 /* ---------- Insights lede inside the evidence stack ---------- */
@@ -1377,7 +1227,7 @@
 
 @media (max-width: 560px) {
   /* Icon-only trust row: labels and timestamp hide (text stays in the
-     a11y tree), the confidence meter shrinks but stays visible. */
+     a11y tree). */
   .trust-footer {
     gap: 6px 8px;
   }
@@ -1385,17 +1235,6 @@
     font-size: 0;
     gap: 0;
     padding: 5px 7px;
-  }
-  .trust-footer__confidence {
-    gap: 6px;
-  }
-  .trust-footer__confidence-label,
-  .trust-footer__confidence-value {
-    display: none;
-  }
-  .trust-footer__confidence-track {
-    width: 54px;
-    height: 6px;
   }
   .trust-footer__time {
     display: none;

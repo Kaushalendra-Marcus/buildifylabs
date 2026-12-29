@@ -589,7 +589,7 @@ def _looks_like_date(value: Any) -> bool:
         return False
     text = value.strip().replace("Z", "+00:00")
     try:
-        datetime.fromisoformat(text)
+        datetime.fromisoformat(text + "-01" if re.fullmatch(r"\d{4}-\d{2}", text) else text)
         return True
     except ValueError:
         return False
@@ -609,6 +609,14 @@ def _display_cell(value: Any) -> str:
     return str(value)
 
 
+def _year_label(column: str, value: Any) -> Optional[str]:
+    if column.lower() in {"year", "calendar_year", "fiscal_year"}:
+        match = re.fullmatch(r"([12]\d{3})(?:\.0+)?", str(value))
+        if match:
+            return match[1]
+    return None
+
+
 def _column_roles(rows: Sequence[dict]) -> Dict[str, Any]:
     """Detect plottable column roles from a row sample (generic, topic-free):
     a date-like column, a low-cardinality text column, and a numeric column."""
@@ -626,7 +634,9 @@ def _column_roles(rows: Sequence[dict]) -> Dict[str, Any]:
         # A column stays numeric when numbers dominate: isolated
         # missing/non-numeric cells ("n/a") are skipped downstream, never
         # 0-filled, and must not demote the whole column to text.
-        if is_measure(column) and numeric_count >= 2 and numeric_count >= len(present) / 2:
+        if all(_year_label(column, v) for v in present):
+            roles.setdefault("date", column)
+        elif is_measure(column) and numeric_count >= 2 and numeric_count >= len(present) / 2:
             roles.setdefault("numeric", []).append(column)
         elif sum(1 for value in present if _looks_like_date(value)) >= max(
             2, int(0.6 * len(present))
@@ -680,8 +690,9 @@ def _visuals_from_rows(
         by_date: Dict[str, list] = {}
         for row in rows:
             cell, period = row.get(numeric), row.get(date_col)
-            if _is_number(cell) and _looks_like_date(period):
-                by_date.setdefault(_display_cell(period), []).append(cell)
+            year = _year_label(date_col, period)
+            if _is_number(cell) and (year or _looks_like_date(period)):
+                by_date.setdefault(year or _display_cell(period), []).append(cell)
         labels = sorted(by_date)
         values = [
             math.fsum(by_date[label]) / (len(by_date[label]) if mean else 1)
@@ -776,22 +787,12 @@ def _visuals_from_rows(
     if numeric and not ranked_subset and (numeric in totals or numeric in averages):
         value = totals.get(numeric, averages.get(numeric))
         metric_props: Dict[str, Any] = {
-            "label": f"Total {numeric}" if numeric in totals else f"Average {numeric}",
+            "label": f"Total {numeric.removeprefix('total_').replace('_', ' ')}" if numeric in totals else f"Average {numeric}",
             "value": value,
             "change_pct": None,
             "direction": "flat",
         }
-        growth = computed_numbers.get("growth_pct") or {}
-        if (
-            mean == uses_mean(numeric)
-            and growth.get("metric") == numeric
-            and growth.get("last_growth_pct") is not None
-        ):
-            change = growth["last_growth_pct"]
-            metric_props["change_pct"] = change
-            metric_props["direction"] = (
-                "up" if change > 0 else "down" if change < 0 else "flat"
-            )
+        # A last-period percentage is not a change in the full-period sum.
         parts["metric"] = {
             "visual_type": "metric",
             "props": metric_props,

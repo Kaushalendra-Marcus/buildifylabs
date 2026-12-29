@@ -82,7 +82,7 @@ export function VisualCard({ visual, presentation = false }: VisualCardProps) {
         );
       }
       if (!presentation) {
-        return <CategoryViews graph={visual.props as GraphProps} title={visual.title} />;
+        return <CategoryViews grouped={visual.provenance?.intent === "grouped_total"} graph={visual.props as GraphProps} title={visual.title} />;
       }
       return (
         <GraphCard

@@ -18,15 +18,14 @@
  *
  * The store also carries two high-level UI states: `activeFileName` (the file
  * chip shown above a user message, 4.1 — set by the upload flow) and
- * `pending` (the in-flight indicator during send; `cold-start` only on a
- * session's first request, §5.7, otherwise `thinking` — F6 renders it).
+ * `pending` tracks the request until the final response.
  */
 import { accountStorage } from '../../lib/account-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { PipelineOutput } from '../../types/chat';
 
-export type PendingKind = 'cold-start' | 'searching' | 'judging' | 'thinking';
+export type PendingKind = 'searching' | 'judging' | 'thinking';
 
 export interface ChatConversation {
   id: string;
@@ -116,8 +115,7 @@ interface ChatState {
    *  `messagesForConversation`) — selecting a past conversation restores
    *  its transcript. Null only on a store with no conversation yet. */
   activeConversationId: string | null;
-  /** In-flight send indicator (F5/F6): `cold-start` on a session's first
-   *  request (§5.7), `thinking` otherwise (F6 renders it). */
+  /** In-flight request, independent of server stage. */
   pending: PendingKind | null;
   /** Name of the latest completed upload — the file chip above user bubbles. */
   activeFileName: string | null;

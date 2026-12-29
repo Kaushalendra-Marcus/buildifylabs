@@ -66,6 +66,7 @@ from app.services.data.stats import (
 )
 from app.services.llm.groq_service import generate_response
 from app.services.web_search import search_web
+from app.services.grouped_chart import category_sql, grouped_chart, preserve_trend
 from app.services.provider_revenue import board_providers, resolve_request
 from app.config import get_settings
 from app.services.llm.langchain_pipeline import (
@@ -571,7 +572,9 @@ async def _answer_request(
                 comparison = plan_comparison(plan_query, data_profile or {}, table_name)
             if comparison:
                 cleaned_sql = comparison.sql
-            else:
+            elif effective_scope == "own_data" and not sql_prior_context and not request.file_ids:
+                cleaned_sql = category_sql(plan_query, data_profile, table_name)
+            if not cleaned_sql:
                 sql_prompt = build_sql_prompt(plan_query, schema, prior_query=sql_prior_context)
 
                 sql_result = await generate_response(
@@ -582,6 +585,8 @@ async def _answer_request(
                 )
                 cleaned_sql = clean_sql_response(sql_result.get("content") or "")
 
+    if not comparison and cleaned_sql:
+        cleaned_sql = preserve_trend(plan_query, cleaned_sql)
     sql_error: Optional[str] = None
 
     async def _execute_branch():
@@ -627,6 +632,7 @@ async def _answer_request(
                         repaired_raw.get("content") or ""
                     )
                     try:
+                        repaired_sql = preserve_trend(plan_query, repaired_sql)
                         rows = await execute_sql(repaired_sql, db, table_name)
                         # Traceability: the response reflects what ran.
                         cleaned_sql = repaired_sql
@@ -658,7 +664,6 @@ async def _answer_request(
         if revenue_request:
             return await search_web(revenue_request.queries(), planned_tools=["snippets"],
                                     revenue_request=revenue_request, user_id=str(user_id), thread_id=thread_id)
-        planned = await plan_task if plan_task is not None else None
         try:
             from app.services.data.comparison import parse_time_range as _ptr2
 
@@ -670,7 +675,7 @@ async def _answer_request(
             request.company_name,
             prior_clarification=prior_clarification,
             prior_query=sql_prior_context,
-            planned_tools=planned,
+            planned_tools=plan_task,
             user_id=str(user_id),
             thread_id=thread_id,
             timeframe_label=_tf,
@@ -686,22 +691,17 @@ async def _answer_request(
 
     await emit("evidence")
     try:
-        # Session safety: AsyncSession forbids concurrent operations on one
-        # session object. _execute_branch and _document_branch both touch
-        # `db`, so they MUST NOT run concurrently via a single gather —
-        # that is the MissingGreenlet / "already executing" failure mode.
-        # _search_branch is DB-free (LLM planning + HTTP retrieval over
-        # captured strings), so it may safely overlap ONE db branch at a
-        # time. Sequence: (exec + search concurrently), then documents.
-        if table_name is not None:
-            exec_result, search_result = await asyncio.gather(
-                _execute_branch(),
-                _search_branch(),
-            )
-        else:
-            exec_result = []
-            search_result = await _search_branch()
-        doc_result = await _document_branch()
+        # SQL and document retrieval share an AsyncSession. Run them in
+        # sequence while the independent web search is in flight.
+        async def local_evidence():
+            result = await _execute_branch() if table_name is not None else []
+            return result, await _document_branch()
+
+        async with asyncio.TaskGroup() as group:
+            local = group.create_task(local_evidence())
+            web = group.create_task(_search_branch())
+        exec_result, doc_result = local.result()
+        search_result = web.result()
         document_context, document_sources = doc_result
     except Exception as branch_exc:
         # Consistent failure contract (P1#27): branch failures outside the
@@ -944,6 +944,8 @@ async def _answer_request(
             count = leaderboard_request(plan_query)
             verified = (leaderboard_answer(count, news_context, web_sources) if count
                         else annual_ranking(plan_query, news_context, web_sources))
+        if not verified and effective_scope == "own_data" and rows and not document_context:
+            verified = grouped_chart(plan_query, cleaned_sql, rows, data_profile)
         output = verified or await run_pipeline(
             user_query=request.query,
             db_data=rows,

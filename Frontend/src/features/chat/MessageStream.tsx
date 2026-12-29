@@ -3,7 +3,7 @@
  * §3): the ONLY place visuals render. Renders the message list from the chat
  * store — the four `specs/14` §4 message types (user / answer / clarification /
  * fallback) plus the F5 system notices (§5.6: window-exhausted inline notice,
- * lifetime-cap card, error), the cold-start first-load state (§5.7), and the
+ * lifetime-cap card, error), and the
  * F6 remaining states (§6): the empty-thread invite (guest / registered+no
  * files), the no-data question messaging, and the small inline thinking
  * indicator.
@@ -14,7 +14,6 @@ import { AssistantMessage } from './messages/AssistantMessage';
 import { AssistantIdentity } from './messages/AssistantIdentity';
 import { AnswerProse } from './messages/AnswerProse';
 import { SystemNotice } from './messages/SystemNotice';
-import { ColdStartNotice } from './messages/ColdStartNotice';
 import { ProcessRunning } from './messages/ProcessRunning';
 import { useScopeStore } from './scope-store';
 import { EmptyThread } from './messages/EmptyThread';
@@ -83,9 +82,8 @@ export function MessageStream() {
             <span className="streaming-cursor" aria-hidden="true" />
           </div>
         )}
-        {pending === 'cold-start' && <ColdStartNotice />}
-        {!greetingPending && (pending === 'searching' || pending === 'judging' || pending === 'thinking') && (
-          <ProcessRunning liveWeb={scope === 'live_web'} stage={pending} serverStage={pendingStage} />
+        {!greetingPending && pending && !streamingText && (
+          <ProcessRunning scope={scope} serverStage={pendingStage} />
         )}
       </div>
     </div>
