@@ -1,6 +1,7 @@
 """Deterministic visual builders (one per component). Split from langchain_pipeline.py; behavior unchanged."""
 
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
 import math
 import logging
 import re
@@ -586,8 +587,6 @@ def _looks_like_date(value: Any) -> bool:
         return False
     text = value.strip().replace("Z", "+00:00")
     try:
-        from datetime import datetime
-
         datetime.fromisoformat(text)
         return True
     except ValueError:
@@ -595,7 +594,17 @@ def _looks_like_date(value: Any) -> bool:
 
 
 def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _display_cell(value: Any) -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, datetime) and value.time() == datetime.min.time():
+        return value.date().isoformat()
+    if isinstance(value, Decimal) and abs(value) >= 0.01:
+        return f"{value:,.2f}".rstrip("0").rstrip(".")
+    return str(value)
 
 
 def _column_roles(rows: Sequence[dict]) -> Dict[str, Any]:
@@ -670,7 +679,7 @@ def _visuals_from_rows(
         for row in rows:
             cell, period = row.get(numeric), row.get(date_col)
             if _is_number(cell) and _looks_like_date(period):
-                by_date.setdefault(str(period), []).append(cell)
+                by_date.setdefault(_display_cell(period), []).append(cell)
         labels = sorted(by_date)
         values = [
             math.fsum(by_date[label]) / (len(by_date[label]) if mean else 1)
@@ -745,19 +754,24 @@ def _visuals_from_rows(
                 f"Requested shape {preferred_visual} not derivable; kept default."
             )
 
+    title = "Result" if len(rows) == 1 else f"Results ({len(rows)} rows)"
+    if len(rows) > len(sample):
+        title = f"Results (first {len(sample)} of {len(rows)} rows)"
     table = {
         "visual_type": "table",
-        "title": f"Results ({len(rows)} rows)" if len(rows) == len(sample) else f"Results (first {len(sample)} of {len(rows)} rows)",
+        "title": title,
         "props": {
             "columns": columns,
-            "values": [["—" if row.get(col) is None else str(row[col]) for col in columns] for row in sample],
+            "values": [[_display_cell(row.get(col)) for col in columns] for row in sample],
         },
     }
     parts["table"] = table
 
     totals = {} if mean else (computed_numbers.get("totals") or {})
     averages = computed_numbers.get("averages") or {}
-    if numeric and (numeric in totals or numeric in averages):
+    # A result filtered to the tied winners is not a full-period total.
+    ranked_subset = re.search(r"\b(?:tied|ties|highest|lowest|most|fewest|top|bottom)\b", question)
+    if numeric and not ranked_subset and (numeric in totals or numeric in averages):
         value = totals.get(numeric, averages.get(numeric))
         metric_props: Dict[str, Any] = {
             "label": f"Total {numeric}" if numeric in totals else f"Average {numeric}",

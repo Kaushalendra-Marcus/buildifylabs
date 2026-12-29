@@ -191,3 +191,34 @@ describe('sendQuery stream', () => {
     }
   })
 })
+
+it('keeps the average metric when the provider has no trend direction', () => {
+  const output = normalizePipelineOutput({
+    ...OUTPUT,
+    visuals: [{
+      title: 'Average commits', visual_type: 'metric',
+      props: { label: 'Average commits', value: 4.68, direction: null, change_pct: null },
+    }],
+  })
+  expect(output?.visuals[0].props).toMatchObject({ value: 4.68, direction: 'flat', change_pct: null })
+})
+
+it('preserves aligned gaps and rejects malformed or mismatched series', () => {
+  const output = normalizePipelineOutput({
+    ...OUTPUT,
+    visuals: [{
+      title: 'Sales', visual_type: 'graph',
+      props: {
+        chart_type: 'line', labels: ['Jan', 'Feb', 'Mar'],
+        datasets: [
+          { name: 'Store', values: ['₹1,200', null, 0] },
+          { name: 'Invalid', values: [1, 'unknown', 2] },
+          { name: 'Short', values: [1, 2] },
+        ],
+      },
+    }],
+  })
+  expect(output?.visuals[0].props).toMatchObject({
+    datasets: [{ name: 'Store', values: [1200, null, 0] }],
+  })
+})

@@ -67,8 +67,16 @@ def _is_id_like(name: str) -> bool:
     return lowered == "id" or lowered.endswith("_id") or lowered.endswith("id") and len(lowered) <= 4
 
 
-def _pick_value_column(columns: List[dict]) -> Optional[dict]:
+def _pick_value_column(columns: List[dict], query: str = "") -> Optional[dict]:
     numeric = [c for c in columns if c.get("type") == "numeric" and not _is_id_like(c["name"])]
+    normalized = re.sub(r"[\W_]+", " ", query.lower())
+    requested = [c for c in numeric if re.search(
+        r"\b" + re.escape(c["name"].lower().replace("_", " ")) + r"\b", normalized
+    )]
+    if requested:
+        return requested[0] if len(requested) == 1 else None
+    if query and len(numeric) > 1:
+        return None
     named = [c for c in numeric if _VALUE_NAME_RE.search(c["name"])]
     return (named or numeric or [None])[0]
 
@@ -92,7 +100,7 @@ def _as_float(value: Any) -> float:
         return 0.0
 
 
-async def compute_drivers(db, table_name: str, profile: Optional[dict]) -> Optional[Dict[str, Any]]:
+async def compute_drivers(db, table_name: str, profile: Optional[dict], query: str = "") -> Optional[Dict[str, Any]]:
     """Compare the latest window with the previous one and attribute the change.
 
     Returns None when the table has no usable date axis, no numeric measure, too
@@ -109,12 +117,26 @@ async def compute_drivers(db, table_name: str, profile: Optional[dict]) -> Optio
         span = (high - low).days
         if span < _MIN_SPAN_DAYS:
             return None
-        value_col = _pick_value_column(columns)
+        value_col = _pick_value_column(columns, query)
         if value_col is None:
             return None
         dimensions = _pick_dimensions(columns)
 
         window = max(7, min(span // 2, _MAX_WINDOW_DAYS))
+        # Only decompose windows we can resolve. Explicit historic ranges
+        # belong to the executed SQL, never an unrelated trailing window.
+        if query:
+            if re.search(r"\b(?:19|20)\d{2}\b|\b(?:month|quarter|year)\w*\b", query, re.I):
+                return None
+            days = re.search(r"\b(?:last|past|latest)\s+(\d+)\s+days?\b", query, re.I)
+            if days:
+                window = int(days[1])
+            elif re.search(r"\b(?:last|past|latest|this) week\b|\bweek over week\b", query, re.I):
+                window = 7
+            elif re.search(r"\b(?:weeks?|days?)\b", query, re.I):
+                return None
+            if not 1 <= window <= _MAX_WINDOW_DAYS or span + 1 < 2 * window:
+                return None
         end_exclusive = high + timedelta(days=1)
         recent_start = end_exclusive - timedelta(days=window)
         prior_start = recent_start - timedelta(days=window)

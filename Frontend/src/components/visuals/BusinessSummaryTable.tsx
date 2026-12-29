@@ -155,7 +155,7 @@ export function BusinessSummaryTable({ props }: { props: TableProps }) {
         typeof cell === 'number' ||
         (typeof cell === 'string' &&
           cell.trim() !== '' &&
-          !Number.isNaN(Number(cell.replace(/[,$%]/g, ''))))
+          !Number.isNaN(Number(cell.replace(/[,₹$%]/g, ''))))
       );
     }),
   );

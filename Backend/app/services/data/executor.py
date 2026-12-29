@@ -258,6 +258,16 @@ async def get_data_profile(db: AsyncSession, table_name: str, columns=None) -> d
         if agg is None:
             return {}
         n_rows = int(agg["n_rows"] or 0)
+        currencies = {}
+        if db.get_bind().dialect.name == "postgresql":
+            comments = await db.execute(text(
+                "SELECT attname, col_description(attrelid, attnum) AS note "
+                "FROM pg_attribute WHERE attrelid = to_regclass(:table) AND attnum > 0"
+            ), {"table": table_name})
+            currencies = {
+                name: note[-1] for name, note in comments
+                if note in ("currency:₹", "currency:$")
+            }
         out_cols = []
         for i, name in enumerate(names):
             kind = kinds[name]
@@ -267,6 +277,8 @@ async def get_data_profile(db: AsyncSession, table_name: str, columns=None) -> d
                 "raw_type": types.get(name, ""),
                 "nulls": max(0, n_rows - int(agg[f"nn_{i}"] or 0)),
             }
+            if name in currencies:
+                entry["currency_symbol"] = currencies[name]
             if kind in ("numeric", "date"):
                 entry["min"] = _jsonable(agg[f"mn_{i}"])
                 entry["max"] = _jsonable(agg[f"mx_{i}"])

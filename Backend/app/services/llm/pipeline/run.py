@@ -994,6 +994,9 @@ async def run_pipeline(
                         _excl_note = ""
                 except Exception:
                     pass
+                if source_scope == "own_data" and db_data:
+                    # Company comparison exclusions do not refer to SQL groups.
+                    _excl_note = ""
                 if _excl_note and output.clarification is None and not validated_state.get(
                     "exclusion_disclosed"
                 ) and _disclose_exclusion_for_query(plan_text):

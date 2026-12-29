@@ -18,6 +18,7 @@ reproducible numbers, not sophisticated modeling (forecasting/what-ifs are B6).
   quantity-unaffected assumption for the LLM to narrate verbatim.
 """
 
+from decimal import Decimal
 import math
 import re
 from typing import List, Optional
@@ -71,6 +72,12 @@ def compute_statistics(rows: List[dict]) -> dict:
 
 def _to_frame(rows: List[dict]) -> pd.DataFrame:
     df = pd.DataFrame(rows)
+    # asyncpg returns AVG and NUMERIC as Decimal (object dtype). Keep the
+    # original SQL result intact and convert only the statistics frame.
+    for col in df.columns:
+        first = df[col].first_valid_index()
+        if first is not None and isinstance(df.at[first, col], Decimal):
+            df[col] = pd.to_numeric(df[col], errors="coerce")
     return _coerce_date_columns(df)
 
 

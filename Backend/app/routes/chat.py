@@ -39,6 +39,7 @@ from app.db.models.user import User
 from app.middlewares.auth_middleware import get_current_user
 from app.middlewares.rate_limiter import rate_limiter
 from app.schemas.chat import ChatRequest, FlagRequest, FlagResponse
+from app.services.data.period_comparison import plan_comparison
 from app.services.data.drivers import compute_drivers, is_driver_query
 from app.services.data.executor import (
     InvalidQueryError,
@@ -399,6 +400,7 @@ async def _answer_request(
     user_id = user.id
     rows: list = []
     cleaned_sql = None
+    comparison = None
     table_name = None
     data_profile: dict = {}
     cost_ledger.begin_request()
@@ -532,15 +534,23 @@ async def _answer_request(
             # Canonical query (P0#1): SQL uses plan_query (clarification-merged
             # research intent), never the fragmentary request.query, so SQL and
             # research/visual timeframes cannot diverge.
-            sql_prompt = build_sql_prompt(plan_query, schema, prior_query=sql_prior_context)
+            if (
+                effective_scope == "own_data" and not request.file_ids
+                and not sql_prior_context and getattr(get_settings(), "ENABLE_DRIVER_ANALYSIS", True)
+            ):
+                comparison = plan_comparison(plan_query, data_profile or {}, table_name)
+            if comparison:
+                cleaned_sql = comparison.sql
+            else:
+                sql_prompt = build_sql_prompt(plan_query, schema, prior_query=sql_prior_context)
 
-            sql_result = await generate_response(
-                prompt=sql_prompt,
-                system_prompt=SQL_SYSTEM_PROMPT,
-                temperature=0.2,
-                max_tokens=512,
-            )
-            cleaned_sql = clean_sql_response(sql_result.get("content") or "")
+                sql_result = await generate_response(
+                    prompt=sql_prompt,
+                    system_prompt=SQL_SYSTEM_PROMPT,
+                    temperature=0.2,
+                    max_tokens=512,
+                )
+                cleaned_sql = clean_sql_response(sql_result.get("content") or "")
 
     sql_error: Optional[str] = None
 
@@ -784,9 +794,10 @@ async def _answer_request(
                 table_name is not None
                 and data_profile
                 and getattr(get_settings(), "ENABLE_DRIVER_ANALYSIS", True)
+                and comparison is None
                 and is_driver_query(plan_query)
             ):
-                drivers = await compute_drivers(db, table_name, data_profile)
+                drivers = await compute_drivers(db, table_name, data_profile, plan_query)
                 if drivers:
                     computed = {**computed, "drivers": drivers}
         except Exception as exc:
@@ -885,7 +896,8 @@ async def _answer_request(
         # Per-request data profile for the narration step (a ContextVar, not a
         # run_pipeline argument, so the pipeline's signature stays unchanged).
         guard_metrics.set_data_profile(data_profile or None)
-        output = await run_pipeline(
+        verified = comparison.answer(rows) if comparison and cleaned_sql == comparison.sql else None
+        output = verified or await run_pipeline(
             user_query=request.query,
             db_data=rows,
             computed_numbers=computed,

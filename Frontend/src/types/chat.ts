@@ -29,7 +29,9 @@ const isFiniteNumber = (value: unknown): value is number =>
 function numberValue(value: unknown): number | null {
   if (isFiniteNumber(value)) return value;
   if (typeof value !== 'string' || value.trim() === '') return null;
-  const parsed = Number(value.replace(/[$,%\s,]/g, ''));
+  const digits = value.replace(/[₹$,%\s]/g, '');
+  if (!digits) return null;
+  const parsed = Number(digits);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -56,11 +58,13 @@ function normalizeVisual(raw: unknown): VisualOutput | null {
       ? props.datasets.flatMap((dataset) => {
           if (!dataset || typeof dataset !== 'object') return [];
           const value = dataset as Record<string, unknown>;
-          const values = Array.isArray(value.values)
-            ? value.values.map(numberValue)
-            : [];
-          if (!values.length || values.some((entry) => entry === null)) return [];
-          return [{ name: String(value.name || 'Series'), values: values as number[] }];
+          const rawValues = value.values;
+          if (!Array.isArray(rawValues) || rawValues.length !== labels.length) return [];
+          const values = rawValues.map(numberValue);
+          // Explicit nulls mark missing observations in aligned time series.
+          if (!values.some(isFiniteNumber) ||
+              values.some((entry, i) => entry === null && rawValues[i] !== null)) return [];
+          return [{ name: String(value.name || 'Series'), values }];
         })
       : [];
     if (!labels.length || !datasets.length) return null;
@@ -94,6 +98,11 @@ function normalizeVisual(raw: unknown): VisualOutput | null {
   }
 
   const normalizedProps = { ...props };
+  if (type === 'metric') {
+    normalizedProps.change_pct ??= null;
+    const change = numberValue(normalizedProps.change_pct) ?? 0;
+    normalizedProps.direction ??= change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
+  }
   if (type === 'metric' || type === 'comparison') {
     for (const key of type === 'metric' ? ['value', 'change_pct'] : ['value', 'baseline']) {
       if (normalizedProps[key] !== null && numberValue(normalizedProps[key]) === null) {

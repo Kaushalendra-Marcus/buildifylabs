@@ -266,7 +266,21 @@ def build_narration_addenda(
         drivers = (computed_numbers or {}).get("drivers")
         if isinstance(drivers, dict) and drivers:
             parts.append(DRIVER_RULE)
-        note = coverage_note(guard_metrics.get_data_profile())
+        profile = guard_metrics.get_data_profile() or {}
+        if db_data:
+            units = [
+                f"{col['name']} uses {col['currency_symbol']}"
+                for col in profile.get("columns", []) if col.get("currency_symbol")
+            ]
+            parts.append(
+                "Start with the requested result and its value, including ties. "
+                "Use at most two decimal places for averages unless more are requested. "
+                "Do not sum ranked subsets into an overall total. "
+                "Use only currency symbols explicitly supplied for the measure, "
+                "including for its sums and averages. Never assume dollars or convert units. "
+                + ("Uploaded column units: " + ", ".join(units) if units else "")
+            )
+        note = coverage_note(profile)
         if note:
             parts.append(
                 "DATA COVERAGE (mention it when the time range or sample size "

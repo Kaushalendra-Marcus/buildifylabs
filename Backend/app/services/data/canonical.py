@@ -484,6 +484,8 @@ def _numbers_in_text(text: str, ignore_tokens: Sequence[str] = ()) -> List[float
     # before extracting numbers so a cited figure never reads as an extra
     # ungrounded value (same discipline as the eval harness).
     cleaned = re.sub(r"\[\d{1,3}\]", " ", cleaned)
+    # A date is one label, not three independent financial claims.
+    cleaned = re.sub(r"\b(?:19|20)\d{2}-[01]\d-[0-3]\d\b", " ", cleaned)
     for match in _NUMBER_RE.finditer(cleaned):
         raw = (match.group(2) or "").replace(",", "")
         if not match.group(1) and not match.group(3):

@@ -8,10 +8,11 @@ so the answer can say so instead of narrating a confident non-answer.
 Each note is ``{"code": str, "message": str}``. Pure; never raises.
 """
 
-import re
+import sqlglot
+from sqlglot import exp
 from typing import Any, Dict, List, Optional, Sequence
 
-_LIMIT_RE = re.compile(r"\blimit\s+(\d+)\b", re.IGNORECASE)
+from app.middlewares.sql_sanitizer import SQL_DIALECT
 
 ALL_EMPTY = "all_values_empty"
 EMPTY_BUT_DATA = "empty_result_nonempty_table"
@@ -65,8 +66,9 @@ def sql_result_sanity(
                 "code": ALL_EMPTY,
                 "message": "Every value in the result is empty, so there is nothing to conclude from it.",
             })
-        match = _LIMIT_RE.search(sql or "")
-        if match and int(match.group(1)) == len(rows):
+        # A nested LIMIT 1 used to select the winner is not the outer cap.
+        limit = sqlglot.parse_one(sql, read=SQL_DIALECT).args.get("limit") if sql else None
+        if limit and isinstance(limit.expression, exp.Literal) and limit.expression.this == str(len(rows)):
             notes.append({
                 "code": HIT_LIMIT,
                 "message": (

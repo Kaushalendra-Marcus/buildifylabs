@@ -104,7 +104,7 @@ def build_prompt(
     comparison_gate = comparison_gate or {}
 
     rows, truncation_note = _truncate_rows(db_data)
-    data_section = "\n".join(json.dumps(rows, indent=2, default=str)) + truncation_note
+    data_section = json.dumps(rows, ensure_ascii=False, default=str) + truncation_note
 
     if source_scope == "live_web":
         data_section = "Not applicable - this is a live web query; do not discuss user data."

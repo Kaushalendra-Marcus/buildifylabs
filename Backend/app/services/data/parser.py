@@ -100,6 +100,7 @@ def _coerce_dates(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _coerce_numeric(df: pd.DataFrame) -> pd.DataFrame:
+    currencies = {}
     for col in df.columns:
         if not _is_text_dtype(df[col]):
             continue
@@ -113,7 +114,11 @@ def _coerce_numeric(df: pd.DataFrame) -> pd.DataFrame:
         probe = pd.to_numeric(stripped, errors="coerce")
         present = int(df[col].notna().sum())
         if present and int(probe.notna().sum()) >= max(1, int(0.5 * present)):
+            symbols = set(df[col].dropna().astype(str).str.extract(r"^\s*([₹$])", expand=False).dropna())
+            if len(symbols) == 1:
+                currencies[col] = symbols.pop()
             df[col] = probe
+    df.attrs["currency_symbols"] = currencies
     return df
 
 
@@ -192,10 +197,13 @@ async def upsert_user_table(db: AsyncSession, user_id, df: pd.DataFrame) -> str:
     """
     table_name = user_data_table_name(user_id)
 
+    # PostgreSQL keeps column comments with the table, including on replacement.
+    currencies = df.attrs.get("currency_symbols", {})
     columns = [
         sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
         *[
-            sa.Column(name, col_type, nullable=True)
+            sa.Column(name, col_type, nullable=True,
+                      comment=f"currency:{currencies[name]}" if name in currencies else None)
             for name, col_type in zip(df.columns, _sqlalchemy_types(df))
         ],
     ]

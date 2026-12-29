@@ -124,7 +124,10 @@ def profile_prompt_block(profile: Optional[dict]) -> str:
             lines.append(
                 f"Latest date in the data: {profile['date_max']} (column {profile.get('date_column')}). "
                 "Resolve relative dates (\"last week\", \"this month\", \"last quarter\", "
-                "\"yesterday\", \"recent\") against THIS date, never CURRENT_DATE or NOW()."
+                "\"yesterday\", \"recent\") against THIS date, never CURRENT_DATE or NOW(). "
+                "Last week means the seven dates ending on the latest date inclusive, "
+                "compared with the seven dates immediately before them. For timestamp "
+                "columns use half-open date ranges so the entire last day is included."
             )
         lines.append("When filtering a text column, use exactly the listed values (case-sensitive).")
         return "\n".join(lines)
