@@ -494,6 +494,12 @@ def ensure_visuals(
             news_context, query,
             answer=output.answer if from_documents or earnings_period(query or "") else None,
         )
+        # An isolated amount in a snippet cannot establish an annual series.
+        # Multi-year finance charts must use the history path above.
+        if not from_documents and re.search(r"\b(?:revenues?|profits?|earnings)\b", query or "", re.I):
+            from app.services.web_search import wants_historical
+            if wants_historical(query or ""):
+                figures = []
         # Explicit X-vs-Y steers to a comparison card first (never invented).
         comparison = _comparison_from_figures(figures, query)
         if comparison is not None:

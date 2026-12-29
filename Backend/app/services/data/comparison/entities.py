@@ -36,7 +36,7 @@ ENTITY_FUNCTION_STOPWORDS = frozenset({
     "when", "where", "why", "because", "until", "while",
     "although", "though", "since", "unless", "whereas", "whether",
     "plus", "minus", "per", "via", "etc", "eg", "ie",
-    "vs", "uk", "usa", "cite", "use",
+    "vs", "uk", "usa", "cite", "use", "however", "meanwhile", "therefore",
     # Generic tech-category acronyms: never a single tradable company.
     "saas",
     # Imperative/analysis verbs: sentence-initial in instructions

@@ -1953,6 +1953,7 @@ async def search_web(
     timeframe_label: Optional[str] = None,
     evidence_class: Optional[str] = None,
     provider_version: Optional[str] = None,
+    revenue_request=None,
 ) -> WebSearchResult:
     """Return current search snippets for the LLM, never raising to /chat.
 
@@ -1999,6 +2000,8 @@ async def search_web(
     from app.services.annual_ranking import ranking_window
     from app.services.leaderboards import TESTS, leaderboard_request, select_boards
     boards = leaderboard_request(raw_text)
+    if revenue_request:
+        time_sensitive = False  # Historical tables are excluded from news-only searches.
     if boards:
         search_queries = [f"{test} {skill.lower()} benchmark leaderboard model scores table"
                           for skill, test in TESTS.items()]
@@ -2259,10 +2262,10 @@ async def search_web(
             if ranking:
                 entities = []
                 wants_snippets = wants_extract = True
-            if boards:
+            if boards or revenue_request:
                 entities = []
                 wants_market_history = wants_financial_history = False
-            if period or ranking or boards:
+            if period or ranking or boards or revenue_request:
                 # Current stock snapshots cannot answer archived release questions.
                 wants_snippets = True
                 wants_wiki = wants_market = wants_fundamentals = False
@@ -2447,7 +2450,7 @@ async def search_web(
                 text, url, provider, published_date, score = _coerce_triple(
                     raw_triple
                 )
-                if (period or ranking or boards) and not url:
+                if (period or ranking or boards or revenue_request) and not url:
                     continue
                 text_key = " ".join(text.lower().split())
                 if not text_key or text_key in seen_texts:
@@ -2477,7 +2480,7 @@ async def search_web(
             # prepend it, keeping context/sources 1:1 aligned (superseded
             # excerpts for the same URLs are dropped). Keyed Tavily only;
             # failures fall back to excerpts silently.
-            if not boards and settings.WEB_SEARCH_API_KEY and wants_recommendation_extract(
+            if not boards and not revenue_request and settings.WEB_SEARCH_API_KEY and wants_recommendation_extract(
                 query_text or ""
             ):
                 deep_urls: list[str] = []
@@ -2735,6 +2738,11 @@ async def search_web(
             ranked_texts, ranked_sources = rank_snippet_pairs(
                 merged_texts, merged_sources, query_text or ""
             )
+            if revenue_request:
+                selected = revenue_request.select(ranked_texts, ranked_sources)
+                keep = list(dict.fromkeys(i for i, _ in selected.values()))
+                ranked_texts = [ranked_texts[i] for i in keep]
+                ranked_sources = [ranked_sources[i] for i in keep]
             if boards:
                 chosen = select_boards(ranked_texts, ranked_sources, boards)
                 indices = list(dict.fromkeys(item[1] for item in chosen.values()))

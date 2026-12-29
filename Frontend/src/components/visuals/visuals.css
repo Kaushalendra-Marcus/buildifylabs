@@ -772,3 +772,26 @@
   color: var(--score-color);
   background: color-mix(in srgb, var(--score-color) 14%, transparent);
 }
+
+.annual-values thead th:not(:first-child),
+.annual-values tbody td {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.annual-values tbody th {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  padding: 10px 14px;
+  white-space: nowrap;
+  background: var(--surface-card);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
+}
+
+.annual-values thead th:first-child {
+  left: 0;
+  z-index: 2;
+}

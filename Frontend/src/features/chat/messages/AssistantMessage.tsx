@@ -12,10 +12,17 @@ import type { AssistantChatMessage } from '../chat-store';
 import { classifyAssistantOutput } from '../chat-store';
 import { useChatStore } from '../chat-store';
 import { useScopeStore } from '../scope-store';
+import { SavedRevenue } from './SavedRevenue';
 import { AssistantAnswer } from './AssistantAnswer';
 import { ClarificationMessage } from './ClarificationMessage';
 import { FallbackMessage } from './FallbackMessage';
 import { NoDataMessage } from './NoDataMessage';
+
+function hasInvalidComparison(output: AssistantChatMessage['output']) {
+  return output.visuals.some(v => ['Products compared', 'Cited amounts compared'].includes(v.title)) &&
+    /\brevenues?\b/i.test(String(output.research_state?.canonical_query ?? output.answer)) &&
+    !output.visuals.some(v => v.provenance?.intent === 'annual_revenue');
+}
 
 export function AssistantMessage({ message }: { message: AssistantChatMessage }) {
   const hasData = useChatStore((state) => state.hasData);
@@ -33,5 +40,6 @@ export function AssistantMessage({ message }: { message: AssistantChatMessage })
     }
     return <FallbackMessage reason={message.output.answer} />;
   }
+  if (hasInvalidComparison(message.output)) return <SavedRevenue message={message} />;
   return <AssistantAnswer output={message.output} answeredAt={message.createdAt} conversationId={message.conversationId} />;
 }

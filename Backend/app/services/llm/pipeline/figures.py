@@ -334,6 +334,7 @@ def _fallback_subject(window: str) -> Optional[str]:
 # never name chart data). A candidate whose FIRST word is one of these is
 # rejected.
 _CHART_ENTITY_STOPWORDS = frozenset({
+    "however", "meanwhile", "therefore", "although", "nevertheless", "whereas",
     "this", "that", "these", "those", "it", "they", "them", "here", "there",
     "buy", "buys", "buying", "shop", "shopping", "check", "click", "read",
     "see", "find", "get", "top", "best", "price", "prices", "deal", "deals",

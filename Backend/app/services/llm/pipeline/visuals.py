@@ -222,6 +222,8 @@ def _product_table_visual(figures: list, query: str) -> Optional[VisualOutput]:
     group, _ = picked
     unit = group[0].get("unit")
     if unit == "money":
+        if re.search(r"\b(?:revenues?|profits?|earnings|income|sales)\b", query, re.I):
+            return None
         title, columns = "Products compared", ["Product", "Price"]
     else:
         metric = str(group[0].get("metric") or unit or "value").capitalize()

@@ -1,3 +1,4 @@
+import { useScopeStore } from './scope-store'
 /**
  * Evidence stack tests — sources / citations / process (amber, derived).
  * Covers the mockup-driven fixes: grouped history rail, expandable sources
@@ -300,4 +301,89 @@ it('formats older labeled answers without assigning mixed scores a common rank',
   expect(screen.getByRole('heading', {name:'Reasoning'})).toBeVisible()
   expect(screen.queryByText('Cost axis')).not.toBeInTheDocument()
   expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(2)
+})
+
+it('recovers individual rows and citations from a saved mixed benchmark response', async () => {
+  const user = userEvent.setup()
+  const source = makeOutput().web_sources![0]
+  useChatStore.getState().addAssistantMessage(makeOutput({
+    sql_query: null, data_preview: [],
+    web_sources: Array.from({length: 7}, (_, i) => ({ ...source, title: 'Evaluation ' + (i+1) })),
+    answer: [
+      'Different tests.',
+      '**Coding:** The top three models on the latest coding tests are Alpha 1 (the highest overall coding score of 96.3 on Bench A, Dec 2026) → Beta 2 (the most cost-efficient, 61.2 % on Bench B) → Gamma 3 (staff-level judgment with a 46.1 % level 7 pass rate) [6].',
+      '**Reasoning:** According to the Research evaluation, the leading models for reasoning are Alpha (first), Beta (second), and Delta (third) [7].',
+      'Thus, Alpha leads both categories.',
+    ].join('\n'),
+  }))
+  render(<MessageStream />)
+  for (const name of ['Coding', 'Reasoning']) {
+    expect(screen.getByRole('list', { name }).children).toHaveLength(3)
+  }
+  expect(screen.getByText('96.3')).toBeVisible()
+  expect(screen.queryByText('96.3%')).not.toBeInTheDocument()
+  expect(screen.getByText('61.2%')).toBeVisible()
+  expect(screen.getByText('level 7 pass rate')).toBeVisible()
+  expect(screen.getByText('Delta').closest('li')).toHaveTextContent('3Delta')
+  expect(screen.queryByText(/Alpha leads both/)).not.toBeInTheDocument()
+  await user.click(screen.getByRole('link', {name: 'Source 7'}))
+  expect(screen.getByText('Evaluation 7')).toBeVisible()
+})
+
+it('replaces unrelated price charts with a provider-specific retry in the original thread', () => {
+  useScopeStore.getState().setScope('live_web')
+  const store = useChatStore.getState()
+  store.addUserMessage('top models')
+  store.addAssistantMessage(makeOutput({
+    visuals: [{visual_type:'graph', title:'Coding', provenance:{intent:'leaderboard'},
+      props:{chart_type:'bar',labels:['Claude A','Claude B','GPT-5'], datasets:[{name:'Score',values:[92,88,75]}]}}],
+  }))
+  store.addUserMessage('now compare the revenue of these in last 4 years os these top 4')
+  store.addAssistantMessage(makeOutput({
+    answer:'Partial revenue data', visuals:[{visual_type:'table',title:'Products compared',
+      props:{columns:['Product','Price'], values:[['However','$100M']]}}],
+  }))
+  render(<MessageStream />)
+  expect(screen.queryByText('However')).not.toBeInTheDocument()
+  expect(screen.getByRole('button',{name:'Compare annual company revenue for Anthropic, OpenAI over the last 4 years'})).toBeVisible()
+  useScopeStore.setState({scope:'own_data'})
+})
+
+it('shows missing years and links annual revenue to the row source', async () => {
+  useChatStore.getState().addAssistantMessage(makeOutput({
+    answer:'Annual revenue', visuals:[{visual_type:'table',title:'Annual company revenue',
+      props:{columns:['Company','2023','2024'],values:[['Alpha [1]','$20M','—']]}}],
+  }))
+  render(<MessageStream />)
+  expect(screen.getByRole('rowheader')).toHaveTextContent('Alpha')
+  expect(screen.getByRole('cell',{name:'—'})).toBeVisible()
+  await userEvent.click(screen.getByRole('link',{name:'Source 1'}))
+  expect(screen.getByText('Infrastructure cost breakdown')).toBeVisible()
+})
+
+it('shows only a greeting for saved hi turns and keeps analysis for real questions', () => {
+  const store = useChatStore.getState()
+  store.addUserMessage('hi')
+  store.addAssistantMessage(makeOutput({
+    visuals: [{visual_type:'table', title:'Count compared',
+      props:{columns:['Item','Count'],values:[['Quizzes Games',8949]]}}],
+  }))
+  const view = render(<MessageStream />)
+  expect(screen.getByText('Hi! How can I help you today?')).toBeVisible()
+  expect(screen.queryByText('Count compared')).not.toBeInTheDocument()
+  expect(screen.queryByText('Confidence')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:/Present/})).not.toBeInTheDocument()
+  view.unmount()
+  store.addUserMessage('Hi, compare sales')
+  store.addAssistantMessage(makeOutput({answer:'Sales rose.'}))
+  render(<MessageStream />)
+  expect(screen.getByText('Sales rose.')).toBeVisible()
+})
+
+it('does not announce a search while a greeting is in flight', () => {
+  const store = useChatStore.getState()
+  store.addUserMessage('Hey there 👋')
+  store.setPending('searching')
+  render(<MessageStream />)
+  expect(screen.queryByText(/Searching the live web|Running SQL|Generating visual cards/i)).toBeNull()
 })

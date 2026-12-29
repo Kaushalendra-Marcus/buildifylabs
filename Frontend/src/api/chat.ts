@@ -9,6 +9,10 @@
  * endpoint, and quota 429s surface as the same `ApiError` the composer
  * already handles.
  */
+import { sessionGuard } from '../lib/account-storage';
+import { storedDeviceId } from '../features/auth/device-id';
+import { useAuthStore } from '../features/auth/auth-store';
+import { guest } from './auth';
 import { ApiError, apiUrl, authHeaders, http } from '../lib/http';
 import {
   normalizePipelineOutput,
@@ -72,13 +76,29 @@ export async function sendQuery(
   onStage?: QueryStageHandler,
   onText?: QueryTextHandler,
 ): Promise<PipelineOutput> {
-  const headers = authHeaders();
-  headers.set('Content-Type', 'application/json');
-  const response = await fetch(apiUrl('/chat/stream'), {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-  });
+  const active = sessionGuard();
+  const { user } = useAuthStore.getState();
+  const post = () => {
+    const headers = authHeaders();
+    headers.set('Content-Type', 'application/json');
+    return fetch(apiUrl('/chat/stream'), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+  };
+  let response = await post();
+  // Only retry a rejected request, and only for the original guest identity.
+  if (response.status === 401 && user?.plan === 'guest' && active()) {
+    const device = storedDeviceId();
+    if (device) {
+      const restored = await guest({ device_id: device });
+      if (active() && restored.user.plan === 'guest' && restored.user.id === user.id) {
+        useAuthStore.getState().setSession(restored);
+        response = await post();
+      }
+    }
+  }
 
   if (!response.ok) {
     let errorBody: unknown = null;

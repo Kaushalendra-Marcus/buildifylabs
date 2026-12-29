@@ -1078,3 +1078,61 @@ class TestDocumentEvidence:
         assert body["answer"]
         assert body["sql_query"] is None
         assert sql_calls["n"] == 0
+
+def test_model_provider_revenue_followup(client, seed, monkeypatch):
+    from types import SimpleNamespace
+
+    mock_llms(monkeypatch)
+
+    async def search(query, company_name=None, **kwargs):
+        request = kwargs.get("revenue_request")
+        if request:
+            assert request.companies == ("Anthropic", "OpenAI", "Alphabet")
+            assert len(query) == 3
+            texts = [f"| Year | OpenAI Revenue |\n| {request.years[-1]} | $45M |"]
+        else:
+            rows = ("\n| Rank | Model | Score |\n| 1 | Claude A | 90% |\n"
+                    "| 2 | GPT-5 | 80% |\n| 3 | Claude B | 70% |\n| 4 | Gemini X | 60% |")
+            texts = [name + rows for name in ("SWE-bench Verified", "GPQA Diamond")]
+        return SimpleNamespace(context=texts, sources=[
+            {"url": f"https://example.org/{i}", "title": "Source", "provider": "Test"}
+            for i in range(len(texts))
+        ])
+
+    monkeypatch.setattr("app.routes.chat.search_web", search)
+    body = {"source_scope": "live_web", "thread_id": "model-revenue"}
+    for question in ("latest model evaluation of coding and reasoning of top 4 models",
+                     "now compare the revenue of these in last 4 years os these top 4"):
+        response = client.post("/chat", json={**body, "query": question})
+        assert response.status_code == 200
+    table, = response.json()["visuals"]
+    assert table["title"] == "Annual company revenue"
+    assert table["props"]["values"][1] == ["OpenAI [1]", "—", "—", "—", "$45M"]
+
+
+def test_greetings_bypass_research_in_all_scopes(client, seed, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    prior = AsyncMock()
+    monkeypatch.setattr("app.routes.chat._load_prior_context", prior)
+    for scope, query in (("live_web", "hi"), ("own_data", " Hello there! "), ("both", "👋")):
+        body = {"query": query, "source_scope": scope, "thread_id": "greeting"}
+        response = client.post("/chat/stream", json=body)
+        assert response.status_code == 200
+        frame, = [line for line in response.text.splitlines() if line.startswith("data: ")]
+        output = json.loads(frame[6:])["result"]
+        assert output["research_state"]["intent"] == "greeting"
+        assert output["query_log_id"] and output["answer"].startswith("Hi!")
+        assert not output["sql_query"] and not output["web_sources"] and not output["visuals"]
+    prior.assert_not_awaited()
+
+
+def test_greeting_with_question_still_runs_search(client, seed, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    mock_llms(monkeypatch)
+    search = AsyncMock(return_value=["A real question"])
+    monkeypatch.setattr("app.routes.chat.search_web", search)
+    response = client.post("/chat", json={"query": "Hi, compare sales", "source_scope": "live_web"})
+    assert response.status_code == 200
+    search.assert_awaited_once()

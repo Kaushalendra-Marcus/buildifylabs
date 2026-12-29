@@ -21,6 +21,7 @@ never gets the same question twice.
 import asyncio
 import json
 import logging
+import re
 import time
 from contextlib import suppress
 from datetime import datetime, timezone
@@ -65,6 +66,7 @@ from app.services.data.stats import (
 )
 from app.services.llm.groq_service import generate_response
 from app.services.web_search import search_web
+from app.services.provider_revenue import board_providers, resolve_request
 from app.config import get_settings
 from app.services.llm.langchain_pipeline import (
     ClarificationRequest,
@@ -161,7 +163,13 @@ async def _load_prior_context(
                 payload = json.loads(candidate.response)
             except (ValueError, TypeError):
                 return None
-            return payload if isinstance(payload, dict) else None
+            if not isinstance(payload, dict):
+                return None
+            # A greeting should not replace the last research turn for follow-ups.
+            state = payload.get("research_state")
+            if isinstance(state, dict) and state.get("intent") == "greeting":
+                return None
+            return payload
 
         def _row_thread(payload: Dict[str, Any]) -> str:
             try:
@@ -233,6 +241,10 @@ async def _load_prior_context(
         prior_research_state = response.get("research_state")
         if not isinstance(prior_research_state, dict):
             prior_research_state = None
+        if wanted:
+            providers = board_providers(response.get("visuals"))
+            if providers:
+                prior_research_state = {**(prior_research_state or {}), "model_providers": providers}
         return prior_clarification, prior_data, prior_research_state, str(log.query or "")
     except Exception as exc:
         logger.warning(f"Prior context unavailable, continuing without it: {exc}")
@@ -364,6 +376,13 @@ class _Sentinel:
     """Marker for the INVALID_QUERY short-circuit inside the gather."""
 
 
+# Match the entire turn. "Hi, compare sales" still needs the normal pipeline.
+_GREETING = re.compile(
+    r"(?:(?:hi+|hey+|hello+|hiya|greetings)(?:\s+there)?|good\s+(?:morning|afternoon|evening)|👋)"
+    r"[\s!?.…,👋🏻-🏿]*", re.IGNORECASE,
+)
+
+
 async def _answer_request(
     db: AsyncSession,
     user: User,
@@ -405,6 +424,15 @@ async def _answer_request(
     data_profile: dict = {}
     cost_ledger.begin_request()
     thread_id = _thread_id_for(request)
+    if _GREETING.fullmatch(request.query.strip()):
+        reply = "Hi! How can I help you today?"
+        output = PipelineOutput(
+            answer=reply, summary=reply, confidence=1.0, visuals=[], insights=[],
+            root_causes=[], recommendations=[], news_context=[], anomalies=[],
+            research_state={"intent": "greeting", "canonical_query": request.query, "thread_id": thread_id},
+        )
+        return await _log_and_return(db, user_id, request.query, output, time.monotonic() - started)
+
     prior_clarification, prior_data, prior_research_state, prior_query = (
         await _load_prior_context(db, user_id, thread_id)
     )
@@ -498,8 +526,9 @@ async def _answer_request(
     # Judge-directed tool routing starts now so its fast planning call
     # overlaps the SQL-generation LLM call below. plan_tools never raises
     # ([] = no opinion -> deterministic dispatch), so awaiting it is safe.
+    revenue_request = resolve_request(plan_query, prior_research_state if thread_id else None) if effective_scope == "live_web" else None
     plan_task = None
-    if effective_scope in ("live_web", "both"):
+    if effective_scope in ("live_web", "both") and not revenue_request:
         live_settings = get_settings()
         plan_task = asyncio.create_task(
             plan_tools(
@@ -626,6 +655,9 @@ async def _answer_request(
     async def _search_branch():
         if effective_scope not in ("live_web", "both"):
             return None
+        if revenue_request:
+            return await search_web(revenue_request.queries(), planned_tools=["snippets"],
+                                    revenue_request=revenue_request, user_id=str(user_id), thread_id=thread_id)
         planned = await plan_task if plan_task is not None else None
         try:
             from app.services.data.comparison import parse_time_range as _ptr2
@@ -904,7 +936,9 @@ async def _answer_request(
                 if _settings.ENABLE_DOCUMENT_QA else "Document search is disabled."
             )
             verified = fallback_output(reason=reason, confidence=0.0)
-        if effective_scope == "live_web":
+        if revenue_request:
+            verified = revenue_request.answer(news_context, web_sources)
+        elif effective_scope == "live_web":
             from app.services.annual_ranking import annual_ranking
             from app.services.leaderboards import leaderboard_answer, leaderboard_request
             count = leaderboard_request(plan_query)

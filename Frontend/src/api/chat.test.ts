@@ -222,3 +222,29 @@ it('preserves aligned gaps and rejects malformed or mismatched series', () => {
     datasets: [{ name: 'Store', values: [1200, null, 0] }],
   })
 })
+
+it.each(['same', 'different'])('only retries a rejected guest query for the same user (%s)', async id => {
+  const { useAuthStore } = await import('../features/auth/auth-store')
+  const { getOrCreateDeviceId } = await import('../features/auth/device-id')
+  const device = getOrCreateDeviceId()
+  const user = {id:'same', plan:'guest' as const, name:null, email:null}
+  useAuthStore.getState().setSession({user, access_token:'expired',refresh_token:null,token_type:'bearer'})
+  const mocked = vi.fn().mockResolvedValueOnce(new Response('{}',{status:401}))
+    .mockResolvedValueOnce(Response.json({user:{...user,id}, access_token:'renewed',refresh_token:null}))
+    .mockResolvedValueOnce(sseResponse([JSON.stringify({result:OUTPUT})]))
+  vi.stubGlobal('fetch', mocked)
+  try {
+    const pending = sendQuery({query:'compare'})
+    if (id === 'same') {
+      await expect(pending).resolves.toMatchObject({answer:OUTPUT.answer})
+      expect(mocked.mock.calls[2][1].headers.get('Authorization')).toBe('Bearer renewed')
+    } else {
+      await expect(pending).rejects.toMatchObject({status:401})
+      expect(mocked).toHaveBeenCalledTimes(2)
+    }
+    expect(JSON.parse(mocked.mock.calls[1][1].body)).toEqual({device_id:device})
+  } finally {
+    vi.unstubAllGlobals()
+    useAuthStore.getState().signOut()
+  }
+})

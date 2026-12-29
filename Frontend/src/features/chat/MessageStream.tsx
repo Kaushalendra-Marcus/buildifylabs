@@ -20,6 +20,11 @@ import { useScopeStore } from './scope-store';
 import { EmptyThread } from './messages/EmptyThread';
 import './message-stream.css';
 
+function isGreeting(query: unknown) {
+  return typeof query === 'string' &&
+    /^(?:(?:hi+|hey+|hello+|hiya|greetings)(?:\s+there)?|good\s+(?:morning|afternoon|evening)|👋)[\s!?.…,👋\p{Emoji_Modifier}]*$/iu.test(query.trim());
+}
+
 export function MessageStream() {
   const allMessages = useChatStore((state) => state.messages);
   const activeConversationId = useChatStore((state) => state.activeConversationId);
@@ -28,6 +33,9 @@ export function MessageStream() {
   const pendingStage = useChatStore((state) => state.pendingStage);
   const streamingText = useChatStore((state) => state.streamingText);
   const scope = useScopeStore((state) => state.scope);
+
+  const last = messages.at(-1);
+  const greetingPending = last?.role === 'user' && isGreeting(last.content);
 
   // F6 §6: no messages yet → the empty-thread invite (guest / no-files).
   if (messages.length === 0) {
@@ -41,11 +49,24 @@ export function MessageStream() {
   return (
     <div className="message-stream" role="region" aria-label="Message stream">
       <div className="message-stream__list">
-        {messages.map((message) => {
+        {messages.map((message, index) => {
           if (message.role === 'user') {
             return <UserMessage key={message.id} message={message} />;
           }
           if (message.role === 'assistant') {
+            const previous = messages[index - 1];
+            const state = message.output.research_state;
+            // Older saved greetings can carry charts generated from web snippets.
+            const query = previous?.role === 'user' && previous.conversationId === message.conversationId
+              ? previous.content : state?.canonical_query;
+            if (state?.intent === 'greeting' || isGreeting(query)) {
+              return (
+                <div key={message.id} className="message message--assistant-answer">
+                  <AssistantIdentity />
+                  <p>{state?.intent === 'greeting' ? message.output.answer : 'Hi! How can I help you today?'}</p>
+                </div>
+              );
+            }
             return <AssistantMessage key={message.id} message={message} />;
           }
           return <SystemNotice key={message.id} message={message} />;
@@ -63,7 +84,7 @@ export function MessageStream() {
           </div>
         )}
         {pending === 'cold-start' && <ColdStartNotice />}
-        {(pending === 'searching' || pending === 'judging' || pending === 'thinking') && (
+        {!greetingPending && (pending === 'searching' || pending === 'judging' || pending === 'thinking') && (
           <ProcessRunning liveWeb={scope === 'live_web'} stage={pending} serverStage={pendingStage} />
         )}
       </div>

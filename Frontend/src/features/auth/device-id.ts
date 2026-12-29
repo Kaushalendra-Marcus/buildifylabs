@@ -16,9 +16,17 @@ function generateDeviceId(): string {
   return `device-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+export function storedDeviceId(): string | null {
+  try {
+    return localStorage.getItem(DEVICE_ID_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function getOrCreateDeviceId(): string {
   try {
-    const existing = localStorage.getItem(DEVICE_ID_KEY);
+    const existing = storedDeviceId();
     if (existing) return existing;
     const id = generateDeviceId();
     localStorage.setItem(DEVICE_ID_KEY, id);

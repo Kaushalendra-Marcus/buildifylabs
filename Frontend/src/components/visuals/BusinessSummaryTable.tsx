@@ -130,6 +130,8 @@ export function BusinessSummaryTable({ props }: { props: TableProps }) {
   }
 
   const normalized = columns.map((column) => column.toLowerCase().trim());
+  const annual = normalized[0] === 'company' && normalized.length > 1 &&
+    normalized.slice(1).every(column => /^20\d{2}$/.test(column));
   const isFigures =
     normalized.length === 2 &&
     normalized[0] === 'figure' &&
@@ -162,7 +164,7 @@ export function BusinessSummaryTable({ props }: { props: TableProps }) {
 
   return (
     <div className="visual-table-wrap">
-      <table className="visual-table">
+      <table className={annual ? "visual-table annual-values" : "visual-table"}>
         <thead>
           <tr>
             {columns.map((column) => (
@@ -176,6 +178,14 @@ export function BusinessSummaryTable({ props }: { props: TableProps }) {
           {values.map((row, rowIndex) => (
             <tr key={rowIndex}>
               {row.map((cell, cellIndex) => {
+                if (annual && cellIndex === 0) {
+                  const { value, ref } = splitFigureCited(String(cell));
+                  return (
+                    <th key={cellIndex} scope="row">
+                      {value} {ref && <Citation index={Number(ref)} />}
+                    </th>
+                  );
+                }
                 if (isFigures && cellIndex === 0) {
                   const { value, ref } = splitFigureCited(String(cell));
                   return (

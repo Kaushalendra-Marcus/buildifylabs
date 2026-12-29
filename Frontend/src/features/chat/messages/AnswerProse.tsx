@@ -1,3 +1,4 @@
+import { savedBenchmarks } from './SavedBenchmarks';
 import { Citation } from '../../../components/Citation';
 import { renderInlineMarkdown } from './inline-markdown';
 
@@ -33,6 +34,8 @@ function sectionedAnswer(answer: string) {
     .at(-1)!
     .body.split(/\n+(?=(?:Thus|Overall|In summary|In short|However)\b)/i);
   sections.at(-1)!.body = closing[0];
+  const boards = savedBenchmarks(sections);
+  if (boards) return boards;
   return (
     <div className="answer-sections">
       {parts[0].trim() && (
