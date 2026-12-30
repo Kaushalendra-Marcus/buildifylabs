@@ -66,7 +66,7 @@ export function MessageStream() {
                 </div>
               );
             }
-            return <AssistantMessage key={message.id} message={message} />;
+            return <AssistantMessage key={message.id} message={message} question={typeof query === "string" ? query : undefined} />;
           }
           return <SystemNotice key={message.id} message={message} />;
         })}

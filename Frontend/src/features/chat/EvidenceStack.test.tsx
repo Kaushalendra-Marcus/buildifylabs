@@ -386,3 +386,19 @@ it('does not announce a search while a greeting is in flight', () => {
   render(<MessageStream />)
   expect(screen.queryByText(/Searching the live web|Running SQL|Generating visual cards/i)).toBeNull()
 })
+
+it('offers a fresh lookup instead of displaying a saved snippet chart as a valuation', () => {
+  const query = 'Provide latest market capitalization for the top 10 US companies by revenue'
+  useScopeStore.getState().setScope('live_web')
+  const store = useChatStore.getState()
+  store.addUserMessage(query)
+  store.addAssistantMessage(makeOutput({
+    answer: 'Unmatched company amounts',
+    visuals: [{visual_type:'graph', title:'Cited counts compared',
+      props:{chart_type:'bar',labels:['KOSE A005930','NYSE JPM'],datasets:[{name:'Count',values:[943,863]}]}}],
+  }))
+  render(<MessageStream />)
+  expect(screen.queryByText('Unmatched company amounts')).toBeNull()
+  expect(screen.getByRole('button', {name:query})).toBeVisible()
+  useScopeStore.setState({scope:'own_data'})
+})

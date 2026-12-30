@@ -1136,3 +1136,52 @@ def test_greeting_with_question_still_runs_search(client, seed, monkeypatch):
     response = client.post("/chat", json={"query": "Hi, compare sales", "source_scope": "live_web"})
     assert response.status_code == 200
     search.assert_awaited_once()
+
+
+def test_us_valuation_joins_by_ticker_and_keeps_revenue_order(client, seed, monkeypatch):
+    from app.services import us_valuation as us
+
+    def page(metric, companies):
+        rows = "".join(
+            f'<tr><td>{i}</td><td><a href="/stocks/{ticker.lower()}/">'
+            f'<div title="{name}">{name}</div><div>{ticker}</div></a></td>'
+            f'<td>{value}</td><td>United States</td></tr>'
+            for i, (ticker, name, value) in enumerate(companies, 1)
+        )
+        return f"<table><tr><th>Rank</th><th>Company</th><th>{metric}</th></tr>{rows}</table>"
+
+    async def read(_, url):
+        if url == us.REVENUE:
+            return page("Revenue", [("AAA", "First", "800B"), ("BBB", "Second", "500B"),
+                                    ("CCC", "Third", "400B")])
+        if url == us.CAP:
+            return page("Market Cap", [("BBB", "Second", "3T"), ("AAA", "First", "123B"),
+                                       ("ZZZ", "Unrelated", "99B")])
+        return ""
+
+    monkeypatch.setattr(us, "_read", read)
+    q = "valuation of top 3 company in usa - Provide latest market capitalization for the top 3 US companies by revenue"
+    result = client.post("/chat", json={"query": q, "source_scope": "live_web"}).json()
+    table, = result["visuals"]
+    assert table["props"]["values"] == [
+        [1, "First (AAA)", "$800B", "$123B"],
+        [2, "Second (BBB)", "$500B", "$3T"],
+        [3, "Third (CCC)", "$400B", "—"],
+    ]
+    assert "CCC" in result["answer"] and len(result["web_sources"]) == 2
+    assert result["query_log_id"]
+
+
+def test_us_valuation_requires_a_current_us_revenue_cohort(monkeypatch):
+    import asyncio
+    from unittest.mock import AsyncMock
+    from app.services import us_valuation as us
+
+    q = "Provide latest market capitalization for the top 10 U.S. companies by revenue"
+    assert us.valuation_count(q) == 10
+    for other in (q + " in 2022", q.replace("U.S.", "German"), q.replace("revenue", "profit"),
+                  q.replace("companies", "software companies"), "top 10 US companies by market cap"):
+        assert us.valuation_count(other) is None
+    monkeypatch.setattr(us, "_read", AsyncMock(return_value="<p>KOSE A005930 943 billion</p>"))
+    output = asyncio.run(us.valuation_answer(10))
+    assert not output.visuals and not output.web_sources and "couldn’t verify" in output.answer

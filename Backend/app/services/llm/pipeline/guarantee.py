@@ -490,7 +490,13 @@ def ensure_visuals(
             isinstance(source, dict) and source.get("provider") == "your_documents"
             for source in web_sources or []
         )
-        figures = _figures_from_snippets(
+        # Snippet amounts and publication dates cannot establish a ranked
+        # list of companies and their market caps, even if units coincide.
+        valuation_ranking = not from_documents and bool(
+            re.search(r"\b(?:market cap(?:italization)?s?|valuations?)\b", query or "", re.I)
+            and re.search(r"\b(?:top|largest|ranked)\b", query or "", re.I)
+        )
+        figures = [] if valuation_ranking else _figures_from_snippets(
             news_context, query,
             answer=output.answer if from_documents or earnings_period(query or "") else None,
         )
@@ -597,7 +603,7 @@ def ensure_visuals(
                     synthesized.append(product_table)
             except (TypeError, ValueError):
                 synthesized.append(product_table)
-        recommended = _recommended_table_visual(news_context, web_sources)
+        recommended = None if valuation_ranking else _recommended_table_visual(news_context, web_sources)
         if recommended is not None:
             # Recommended-items table (books/products/tools with citing
             # sources): pure evidence phrases, never invented.
@@ -615,7 +621,7 @@ def ensure_visuals(
             except Exception:
                 pass
             synthesized.append(recommended)
-        timeline = _timeline_visual(news_context, web_sources)
+        timeline = None if valuation_ranking else _timeline_visual(news_context, web_sources)
         if timeline is not None:
             synthesized.append(timeline)
         # Structured fundamentals comparison needs no snippet figures.

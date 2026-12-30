@@ -66,6 +66,7 @@ from app.services.data.stats import (
 )
 from app.services.llm.groq_service import generate_response
 from app.services.web_search import search_web
+from app.services.us_valuation import valuation_answer, valuation_count
 from app.services.grouped_chart import category_sql, grouped_chart, preserve_trend
 from app.services.provider_revenue import board_providers, resolve_request
 from app.config import get_settings
@@ -523,6 +524,14 @@ async def _answer_request(
             return await _log_and_return(
                 db, user_id, request.query, output, time.monotonic() - started
             )
+
+    count = valuation_count(plan_query) if effective_scope == "live_web" else None
+    if count:
+        await emit("evidence")
+        output = await valuation_answer(count)
+        output.research_state = {"canonical_query": plan_query, "thread_id": thread_id,
+                                 "scope_effective": effective_scope, "intent": "us_revenue_valuation"}
+        return await _log_and_return(db, user_id, request.query, output, time.monotonic() - started)
 
     # Judge-directed tool routing starts now so its fast planning call
     # overlaps the SQL-generation LLM call below. plan_tools never raises

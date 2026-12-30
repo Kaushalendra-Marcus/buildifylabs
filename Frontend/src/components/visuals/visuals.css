@@ -850,3 +850,22 @@
 .chart-references button[aria-pressed="false"] i { opacity: .35; }
 .chart-references button:hover:not(:disabled) { color: var(--accent); }
 .chart-references i { height: 9px; width: 9px; border-radius: 50%; }
+
+/* Keep the entire revenue ranking in the chat scroll, with aligned USD values. */
+.visual-table-wrap.valuation-results { max-height: none; container-type: inline-size; }
+.valuation-results .visual-table :is(th, td).visual-table__num {
+  text-align: right;
+  white-space: nowrap;
+}
+.valuation-results .visual-table tbody td:nth-child(2) { color: var(--text-primary); }
+.valuation-results .visual-table tbody td:last-child:not([data-missing]) { font-weight: 600; }
+@container (max-width: 470px) {
+  .valuation-results .visual-table tr > :is(th, td) {
+    padding: 10px 4px;
+    font-size: 12px;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  .valuation-results .visual-table tr > :first-child { padding-left: 0; }
+  .valuation-results .visual-table tr > :last-child { padding-right: 0; }
+}
