@@ -166,3 +166,28 @@ class TestSignup:
             email_sender_module.send_verification_email("u@example.com", "tok123")
         )
         assert "http://localhost:5173/verify-email?token=tok123" in captured["body"]
+
+
+def test_guest_name_survives_refresh_and_device_recovery(client):
+    api, _ = client
+    device = {"device_id": "guest-name-persistence"}
+    assert api.post("/auth/guest", json={**device, "name": "   "}).status_code == 422
+    first = api.post("/auth/guest", json={**device, "name": "  Ada  "}).json()
+    assert first["user"]["name"] == "Ada"
+    refreshed = api.post("/auth/refresh", json={"refresh_token": first["refresh_token"]})
+    assert refreshed.json()["user"]["name"] == "Ada"
+    assert api.post("/auth/guest", json=device).json()["user"]["name"] == "Ada"
+    updated = api.post("/auth/guest", json={**device, "name": "AJ"}).json()
+    assert updated["user"]["id"] == first["user"]["id"]
+    assert updated["user"]["name"] == "AJ"
+
+
+def test_google_supplies_missing_name_on_linked_account(client, monkeypatch):
+    api, _ = client
+    email = "linked@example.com"
+    signup = api.post("/auth/signup", json={"email": email, "password": "example-password"})
+    monkeypatch.setattr("app.services.auth.google_auth.id_token.verify_oauth2_token",
+                        lambda *args: {"sub": "test-id", "email": email, "name": "Taylor"})
+    google = api.post("/auth/google", json={"token": "test-token"}).json()
+    assert google["user"]["id"] == signup.json()["user"]["id"]
+    assert google["user"]["name"] == "Taylor"

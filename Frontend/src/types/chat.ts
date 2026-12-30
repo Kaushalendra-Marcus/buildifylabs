@@ -35,7 +35,7 @@ function numberValue(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function normalizeVisual(raw: unknown): VisualOutput | null {
+export function normalizeVisual(raw: unknown): VisualOutput | null {
   if (!raw || typeof raw !== 'object') return null;
   const item = raw as Record<string, unknown>;
   const type = item.visual_type;

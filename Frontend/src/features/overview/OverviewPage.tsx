@@ -110,7 +110,7 @@ export function OverviewPage() {
 
   const windowLeft = Math.max(0, WINDOW_QUESTIONS_LIMIT - questionsInWindow);
   const lifetimeLeft = Math.max(0, LIFETIME_QUESTIONS_LIMIT - questionsLifetime);
-  const displayName = user?.name?.trim() || user?.email?.trim() || 'there';
+  const displayName = user?.name?.trim();
   const hasDatasets = files.length > 0 || hasData === true;
 
   function quickAsk(question: string) {
@@ -150,7 +150,7 @@ export function OverviewPage() {
       <section className="overview__hero">
         <div>
           <p className="overview__eyebrow">Overview</p>
-          <h1 className="overview__title">Namaste, {displayName}.</h1>
+          <h1 className="overview__title">{displayName ? `Welcome, ${displayName}!` : 'Welcome to your workspace'}</h1>
           <p className="overview__sub">
             {guest ? 'Search the live web as a guest. Sign in to analyze your own files.' : hasDatasets
               ? 'Your data is in. Ask a follow-up or pin your best chart to Reports.'

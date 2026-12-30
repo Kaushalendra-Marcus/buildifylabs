@@ -36,7 +36,13 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 export function RequireGuest({ children }: { children: ReactNode }) {
   const status = useAuthStore((s) => s.status);
 
-  if (status === 'authenticated') return <Navigate to="/app" replace />;
+  if (status === 'authenticated') {
+    let destination = '/app';
+    try {
+      if (sessionStorage.getItem('bl-pending-question')?.trim()) destination = '/app/chat';
+    } catch { /* storage unavailable */ }
+    return <Navigate to={destination} replace />;
+  }
   // `loading` means an auth ACTION is in flight, not that the session is
   // still being resolved (that's `idle`). Keep the form mounted so a failure
   // can render its error in place — unmounting it here swallowed every

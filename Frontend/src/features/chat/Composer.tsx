@@ -1,4 +1,5 @@
-import { sessionGuard } from './../../lib/account-storage';
+import { sendChat } from './send-chat';
+import { useChatStore } from './chat-store';
 /**
  * Composer (F5, specs/14 §5) — the composer region pinned to the foot of the
  * message stream column. Delivers all five §5 controls:
@@ -17,18 +18,12 @@ import { sessionGuard } from './../../lib/account-storage';
 import { ArrowUp, SendHorizontal, Paperclip, Database, Globe, Layers } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
-import { sendQuery } from '../../api/chat';
 import { useEffectiveTheme } from '../../lib/theme-store';
 import { useAuth } from '../../hooks/useAuth';
-import { getErrorMessage } from '../../lib/errors';
-import { isQuotaError } from '../../lib/http';
 import type { SourceScope } from '../../types/chat';
-import { useChatStore, type PendingKind } from './chat-store';
 import { useAnswerScope, useScopeStore } from './scope-store';
 import { ScopePopover } from './ScopePopover';
-import { documentFilter } from './doc-filter-store';
 import { DocumentPicker } from './DocumentPicker';
-import { WINDOW_MS, useQuotaStore } from './quota-store';
 import { QuotaChip } from './QuotaChip';
 import { UploadPopover } from './UploadPopover';
 import './composer.css';
@@ -55,7 +50,10 @@ export function Composer() {
   const scope = useAnswerScope();
   const setScope = useScopeStore((state) => state.setScope);
 
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() => {
+    try { return sessionStorage.getItem('bl-pending-question')?.trim() ?? ''; }
+    catch { return ''; }
+  });
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [scopeOpen, setScopeOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -66,7 +64,6 @@ export function Composer() {
     try {
       const pending = sessionStorage.getItem('bl-pending-question');
       if (pending && pending.trim()) {
-        setDraft(pending.trim());
         sessionStorage.removeItem('bl-pending-question');
         inputRef.current?.focus();
       }
@@ -100,61 +97,8 @@ export function Composer() {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [draft]);
 
-  async function submit(text: string) {
-    // Guard: identical for the button/submit and the Enter key, and only for
-    // non-empty text. A 429 flows through as a quota notice in the stream —
-    // the input never gets locked by quota (§5.4/§5.6).
-    const pending: PendingKind = scope === 'live_web' ? 'searching' : 'thinking';
-    useChatStore.getState().setPending(pending);
-    useChatStore.getState().clearStreamingText();
-    useChatStore
-      .getState()
-      .addUserMessage(text, useChatStore.getState().activeFileName);
-    const active = sessionGuard();
-    const conversationId = useChatStore.getState().activeConversationId;
-
-    try {
-      const output = await sendQuery(
-        {
-          query: text,
-          source_scope: scope,
-          thread_id: conversationId ?? undefined,
-          ...documentFilter(scope),
-        },
-        (stage) => active() && useChatStore.getState().setPendingStage(stage),
-        (delta) => active() && useChatStore.getState().appendStreamingText(delta),
-      );
-      if (!active()) return;
-      useQuotaStore.getState().recordQuestion();
-      useChatStore.getState().addAssistantMessage(output, conversationId);
-    } catch (caught) {
-      if (!active()) return;
-      if (isQuotaError(caught)) {
-        if (caught.body.contact_form) {
-          useQuotaStore.getState().applyLifetimeExhausted();
-          useChatStore.getState().addSystemNotice('lifetime-cap', null, null, conversationId);
-        } else {
-          useQuotaStore.getState().applyWindowExhausted();
-          const started = useQuotaStore.getState().windowStartedAt;
-          useChatStore.getState().addSystemNotice(
-            'window-exhausted',
-            started === null ? null : started + WINDOW_MS,
-            null,
-            conversationId,
-          );
-        }
-      } else {
-        useChatStore
-          .getState()
-          .addSystemNotice('error', null, getErrorMessage(caught), conversationId);
-      }
-    } finally {
-      // The full result (or a notice) replaces the live prose — never show both.
-      if (active()) {
-        useChatStore.getState().clearStreamingText();
-        useChatStore.getState().setPending(null);
-      }
-    }
+  function submit(text: string) {
+    return sendChat(text, scope, useChatStore.getState().activeFileName);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

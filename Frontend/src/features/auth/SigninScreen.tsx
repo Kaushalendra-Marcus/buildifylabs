@@ -10,12 +10,13 @@ import { Link } from 'react-router-dom';
 import { GoogleButton } from '../../components/GoogleButton';
 import { useAuth } from '../../hooks/useAuth';
 import { getErrorMessage } from '../../lib/errors';
-import { getOrCreateDeviceId } from './device-id';
+import { GuestEntry } from './GuestEntry';
 import { FormError } from './FormError';
 import { PasswordField } from './PasswordField';
 
 export function SigninScreen() {
-  const { signin, signInAsGuest, status } = useAuth();
+  const { signin, status } = useAuth();
+  const [guestOpen, setGuestOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -31,14 +32,7 @@ export function SigninScreen() {
     }
   };
 
-  const handleGuest = async () => {
-    setError(null);
-    try {
-      await signInAsGuest({ device_id: getOrCreateDeviceId() });
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
-  };
+  if (guestOpen) return <GuestEntry backLabel="Back to sign in" onBack={() => setGuestOpen(false)} />;
 
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
@@ -84,12 +78,8 @@ export function SigninScreen() {
         <Link to="/signup">Create an account</Link>
       </div>
 
-      <button
-        className="auth-form__guest"
-        type="button"
-        onClick={handleGuest}
-        disabled={pending}
-      >
+      <button className="auth-form__guest" type="button" disabled={status === 'loading'}
+        onClick={() => setGuestOpen(true)}>
         Continue as guest
       </button>
     </form>

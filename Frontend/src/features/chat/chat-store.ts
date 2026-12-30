@@ -23,7 +23,7 @@
 import { accountStorage } from '../../lib/account-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { PipelineOutput } from '../../types/chat';
+import type { PipelineOutput, VisualOutput } from '../../types/chat';
 
 export type PendingKind = 'searching' | 'judging' | 'thinking';
 
@@ -127,6 +127,9 @@ interface ChatState {
    *  live while a send is in flight, replaced by the full result when it
    *  arrives. Null when idle. Transient: never persisted. */
   streamingText: string | null;
+  pendingMessageId: string | null;
+  chartPending: boolean;
+  streamingVisuals: VisualOutput[];
   /** Whether the user has at least one completed data file (F6, specs/14 §6):
    *  `null` = unknown (not yet checked), `true` = has data, `false` = none.
    *  Drives the empty-thread invite (registered + no files → invite an upload)
@@ -139,6 +142,7 @@ interface ChatState {
   setPending(pending: PendingKind | null): void;
   setPendingStage(stage: string | null): void;
   appendStreamingText(delta: string): void;
+  appendStreamingVisual(visual: VisualOutput): void;
   clearStreamingText(): void;
   setActiveFileName(fileName: string | null): void;
   setHasData(hasData: boolean | null): void;
@@ -164,15 +168,18 @@ function makeId(): string {
   return `m-${Date.now().toString(36)}-${nextId}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+const idleStream = {
+  pending: null, pendingStage: null, pendingMessageId: null,
+  streamingText: null, streamingVisuals: [], chartPending: false,
+};
+
 export const useChatStore = create<ChatState>()(
   persist(
     (set) => ({
   messages: [],
   conversations: [],
   activeConversationId: null,
-  pending: null,
-  pendingStage: null,
-  streamingText: null,
+  ...idleStream,
   activeFileName: null,
   hasData: null,
 
@@ -250,9 +257,15 @@ addUserMessage: (content, fileName = null) =>
     })),
 
   setPending: (pending) =>
-    set(pending === null ? { pending, pendingStage: null } : { pending }),
+    set(state => pending === null ? idleStream : {
+      ...idleStream, pending, pendingMessageId: state.messages.at(-1)?.id ?? null,
+    }),
 
-  setPendingStage: (pendingStage) => set({ pendingStage }),
+  setPendingStage: (pendingStage) => set(pendingStage === 'chart_pending'
+    ? { chartPending: true } : { pendingStage }),
+
+  appendStreamingVisual: (visual) =>
+    set(state => ({ streamingVisuals: [...state.streamingVisuals, visual] })),
 
   appendStreamingText: (delta) =>
     set((state) => ({ streamingText: (state.streamingText ?? '') + delta })),
@@ -263,12 +276,12 @@ addUserMessage: (content, fileName = null) =>
 
   setHasData: (hasData) => set({ hasData }),
 
-  clearChat: () => set({ messages: [], conversations: [], pending: null, pendingStage: null, streamingText: null, activeConversationId: null }),
+  clearChat: () => set({ messages: [], conversations: [], ...idleStream, activeConversationId: null }),
 
   // New chat keeps every past transcript (the rail restores them by id)
   // and opens a fresh thread id up front, so the stream is empty until
   // the first message and the first request already has a thread_id.
-  newChat: () => set({ pending: null, pendingStage: null, streamingText: null, activeConversationId: makeId() }),
+  newChat: () => set({ ...idleStream, activeConversationId: makeId() }),
 
   selectConversation: (id) => set({ activeConversationId: id }),
     }),

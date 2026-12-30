@@ -378,7 +378,7 @@ async def chat_stream(
 ):
     """Same answer as POST /chat, streamed as server-sent events.
 
-    Events: `{"stage": "<name>"}` progress updates, `{"text": "<delta>"}` answer
+    Events: `{"visual": <card>}` verified cards, `{"stage": "<name>"}` progress updates, `{"text": "<delta>"}` answer
     prose chunks as the narration generates them, then exactly one
     `{"result": <PipelineOutput JSON>}`. Quota runs in the dependency, so a
     429 arrives as a regular JSON error before any event (never mid-stream).
@@ -398,13 +398,27 @@ async def chat_stream(
     async def on_stage(stage: str) -> None:
         await queue.put({"stage": stage})
 
+    sent_text = False
+
     async def on_token(text: str) -> None:
+        nonlocal sent_text
+        sent_text = True
         await queue.put({"text": text})
+
+    async def on_ready(output: PipelineOutput) -> None:
+        # Deterministic answers have no narration tokens. Send their prose and
+        # each complete, grounded card while the query log is still pending.
+        if output.clarification or not output.confidence:
+            return
+        if output.answer and not sent_text:
+            await on_token(output.answer)
+        for visual in output.visuals:
+            await queue.put({"visual": visual.model_dump(mode="json")})
 
     async def run() -> None:
         try:
             output = await _answer_request(
-                db, user, request, on_stage=on_stage, on_token=on_token
+                db, user, request, on_stage=on_stage, on_token=on_token, on_ready=on_ready
             )
             await queue.put({"result": json.loads(output.model_dump_json())})
         except Exception as exc:  # pragma: no cover - _answer_request never raises
@@ -461,6 +475,7 @@ async def _answer_request(
     request: ChatRequest,
     on_stage: Optional[Callable[[str], Awaitable[None]]] = None,
     on_token: Optional[Callable[[str], Awaitable[None]]] = None,
+    on_ready: Optional[Callable[[PipelineOutput], Awaitable[None]]] = None,
 ) -> PipelineOutput:
     """Shared answer flow for POST /chat and POST /chat/stream.
 
@@ -505,6 +520,14 @@ async def _answer_request(
             research_state={"intent": "greeting", "canonical_query": request.query, "thread_id": thread_id},
         )
         return await _log_and_return(db, user_id, request.query, output, time.monotonic() - started)
+
+    async def finish(query: str, answer: PipelineOutput) -> PipelineOutput:
+        if on_ready:
+            await on_ready(answer)
+        return await _log_and_return(db, user_id, query, answer, time.monotonic() - started)
+
+    if re.search(r"\b(?:charts?|graphs?|plot|visuali[sz]e|histogram)\b", request.query, re.I):
+        await emit("chart_pending")
 
     can_reuse = thread_id and not request.file_ids and not request.company_name
     new_shape = chart_change(request.query) if can_reuse else None
@@ -586,9 +609,7 @@ async def _answer_request(
                 options=["Yes, check live sources too", "No, just my data"],
             ),
         )
-        return await _log_and_return(
-            db, user_id, request.query, output, time.monotonic() - started
-        )
+        return await finish(request.query, output)
 
     # For own_data or both, require user-uploaded data. Live web can work without it.
     if effective_scope in ("own_data", "both"):
@@ -599,9 +620,7 @@ async def _answer_request(
                     "started, then ask me a question about it."
                 )
             )
-            return await _log_and_return(
-                db, user_id, request.query, output, time.monotonic() - started
-            )
+            return await finish(request.query, output)
 
     prior_payload = (prior_research_state or {}).pop("_chart_payload", None)
     if (new_shape or periods) and effective_scope == request.source_scope and not prior_clarification:
@@ -609,7 +628,7 @@ async def _answer_request(
                      if periods else change_chart(prior_payload, new_shape))
         if redisplay:
             await emit("evidence")
-            return await _log_and_return(db, user_id, request.query, redisplay, time.monotonic() - started)
+            return await finish(request.query, redisplay)
 
     user_query = request.query
     count = valuation_count(plan_query) if effective_scope == "live_web" else None
@@ -623,7 +642,7 @@ async def _answer_request(
         output = await valuation_answer(count)
         output.research_state = {"canonical_query": plan_query, "thread_id": thread_id,
                                  "scope_effective": effective_scope, "intent": "us_revenue_valuation"}
-        return await _log_and_return(db, user_id, request.query, output, time.monotonic() - started)
+        return await finish(request.query, output)
 
     if effective_scope == "live_web":
         series = await public_series(plan_query)
@@ -631,7 +650,7 @@ async def _answer_request(
             await emit("evidence")
             series.research_state = {"canonical_query": plan_query, "thread_id": thread_id,
                                      "scope_effective": effective_scope, "intent": "public_series"}
-            return await _log_and_return(db, user_id, request.query, series, time.monotonic() - started)
+            return await finish(request.query, series)
 
     # Judge-directed tool routing starts now so its fast planning call
     # overlaps the SQL-generation LLM call below. plan_tools never raises
@@ -843,9 +862,7 @@ async def _answer_request(
             "scope_downgraded": bool(request.source_scope != effective_scope),
         })
         output.research_state = _rs
-        return await _log_and_return(
-            db, user_id, plan_query, output, time.monotonic() - started
-        )
+        return await finish(plan_query, output)
     if exec_result is _Sentinel:
         available = ", ".join(c["name"].replace("_", " ") for c in (data_profile or {}).get("columns", [])[:8])
         # specs/05 §5.3 + §6: the sentinel short-circuits to a graceful message,
@@ -869,9 +886,7 @@ async def _answer_request(
             "scope_downgraded": bool(request.source_scope != effective_scope),
         })
         output.research_state = _rs0
-        return await _log_and_return(
-            db, user_id, plan_query, output, time.monotonic() - started
-        )
+        return await finish(plan_query, output)
     rows = exec_result
 
     try:
@@ -1157,9 +1172,7 @@ async def _answer_request(
     # QueryLogs preserve the canonical query (P0#1); DB-logging failure must
     # not turn a valid response into an unrelated 500 where avoidable.
     try:
-        return await _log_and_return(
-            db, user_id, plan_query, output, time.monotonic() - started
-        )
+        return await finish(plan_query, output)
     except Exception as log_exc:
         logger.error(f"QueryLogs write failed, returning unlogged answer: {log_exc}")
         try:

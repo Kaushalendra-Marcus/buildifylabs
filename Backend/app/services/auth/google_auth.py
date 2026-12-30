@@ -54,6 +54,11 @@ async def google_login(db: AsyncSession, token: str):
             status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled"
         )
 
+    if user and name and not (user.name or "").strip():
+        user.name = name
+        await db.commit()
+        await db.refresh(user)
+
     if not user:
         user = User(
             email=email,

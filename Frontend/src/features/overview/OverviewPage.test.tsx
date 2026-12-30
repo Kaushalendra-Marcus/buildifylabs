@@ -33,7 +33,7 @@ describe('OverviewPage', () => {
 
   it('greets the user and shows the four KPI cards', async () => {
     renderOverview();
-    expect(await screen.findByText(/namaste, ada/i)).toBeInTheDocument();
+    expect(await screen.findByText(/welcome, ada/i)).toBeInTheDocument();
     expect(screen.getByText('Questions · 7 days')).toBeInTheDocument();
     expect(screen.getByText('Datasets')).toBeInTheDocument();
     expect(screen.getByText('Quota left')).toBeInTheDocument();

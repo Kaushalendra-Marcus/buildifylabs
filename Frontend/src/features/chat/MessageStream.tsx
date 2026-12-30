@@ -19,7 +19,26 @@ import { useAnswerScope } from './scope-store';
 import { EmptyThread } from './messages/EmptyThread';
 import './message-stream.css';
 
-import { isGreeting } from './answer-quality';
+import { useEffect, useState } from 'react';
+import { VisualCardsGrid } from './messages/VisualCardsGrid';
+import { isGreeting, resultVisuals } from './answer-quality';
+
+function ChartSkeleton() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 350);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <div className="chart-skeleton" role="status" aria-label="Preparing chart">
+      <span>Preparing chart…</span>
+      <div aria-hidden="true">
+        {[32, 56, 42, 78, 60, 88].map(height => <i key={height} style={{ height: height + '%' }} />)}
+      </div>
+    </div>
+  );
+}
 
 export function MessageStream() {
   const allMessages = useChatStore((state) => state.messages);
@@ -29,9 +48,15 @@ export function MessageStream() {
   const pendingStage = useChatStore((state) => state.pendingStage);
   const streamingText = useChatStore((state) => state.streamingText);
   const scope = useAnswerScope();
+  const pendingId = useChatStore(state => state.pendingMessageId);
+  const chartPending = useChatStore(state => state.chartPending);
+  const streamingVisuals = useChatStore(state => state.streamingVisuals);
+  const request = messages.find(message => message.id === pendingId);
+  const question = request?.role === 'user' ? request.content : '';
+  const preview = resultVisuals({ visuals: streamingVisuals, news_context: [] }, question, scope !== "own_data");
+  const showPending = pending && (!pendingId || request);
 
-  const last = messages.at(-1);
-  const greetingPending = last?.role === 'user' && isGreeting(last.content);
+  const greetingPending = isGreeting(question);
 
   // F6 §6: no messages yet → the empty-thread invite (guest / no-files).
   if (messages.length === 0) {
@@ -67,21 +92,23 @@ export function MessageStream() {
           }
           return <SystemNotice key={message.id} message={message} />;
         })}
-        {streamingText !== null && streamingText.length > 0 && (
+        {showPending && !greetingPending && (streamingText || preview.length > 0) && (
           <div
-            className="message message--assistant-streaming"
+            className="message message--assistant-answer message--assistant-streaming"
             role="status"
             aria-label="Answer streaming"
           >
             <AssistantIdentity />
             {/* sourceCount 0: mid-stream citations stay plain text, never dead links. */}
-            <AnswerProse answer={streamingText} />
-            <span className="streaming-cursor" aria-hidden="true" />
+            {streamingText && <AnswerProse answer={streamingText} />}
+            {preview.length > 0 && <VisualCardsGrid visuals={preview} />}
           </div>
         )}
-        {!greetingPending && pending && !streamingText && (
+        {!greetingPending && showPending && !streamingText && !preview.length && (
           <ProcessRunning scope={scope} serverStage={pendingStage} />
         )}
+        {showPending && !greetingPending && chartPending && !streamingVisuals.length &&
+          <ChartSkeleton key={pendingId} />}
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ from app.db.models.user import User
 from app.services.auth.token_service import create_access_token, create_refresh_token
 
 
-async def create_guest_user(db: AsyncSession, fingerprint: str):
+async def create_guest_user(db: AsyncSession, fingerprint: str, name: str | None = None):
     if not fingerprint:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -22,7 +22,11 @@ async def create_guest_user(db: AsyncSession, fingerprint: str):
         # Older guest rows were created with the User model's default
         # ``free`` plan. Normalize them on the next guest login so the
         # frontend can apply guest restrictions consistently.
-        if existing.auth_provider == "guest" and existing.plan != "guest":
+        if existing.auth_provider == "guest" and (
+            existing.plan != "guest" or (name and existing.name != name)
+        ):
+            if name:
+                existing.name = name
             existing.plan = "guest"
             await db.commit()
             await db.refresh(existing)
@@ -34,6 +38,7 @@ async def create_guest_user(db: AsyncSession, fingerprint: str):
 
     user = User(
         auth_provider="guest",
+        name=name,
         is_active=True,
         plan="guest",
         device_fingerprint=fingerprint,

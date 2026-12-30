@@ -9,6 +9,7 @@
  * endpoint, and quota 429s surface as the same `ApiError` the composer
  * already handles.
  */
+import { normalizeVisual, type VisualOutput } from '../types/chat';
 import { sessionGuard } from '../lib/account-storage';
 import { storedDeviceId } from '../features/auth/device-id';
 import { useAuthStore } from '../features/auth/auth-store';
@@ -25,7 +26,10 @@ import {
 export type QueryStageHandler = (stage: string) => void;
 export type QueryTextHandler = (delta: string) => void;
 
+export type QueryVisualHandler = (visual: VisualOutput) => void;
+
 interface StreamEvent {
+  visual?: unknown;
   stage?: string;
   text?: string;
   result?: PipelineOutput;
@@ -36,6 +40,7 @@ async function readStream(
   response: Response,
   onStage?: QueryStageHandler,
   onText?: QueryTextHandler,
+  onVisual?: QueryVisualHandler,
 ): Promise<PipelineOutput> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('Streaming is not supported in this browser.');
@@ -46,7 +51,7 @@ async function readStream(
     const { done, value } = await reader.read();
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
-    const frames = buffer.split('\n\n');
+    const frames = buffer.split(/\r?\n\r?\n/);
     buffer = frames.pop() ?? '';
     for (const frame of frames) {
       const line = frame.split('\n').find((part) => part.startsWith('data: '));
@@ -59,6 +64,10 @@ async function readStream(
       }
       if (event.stage && onStage) onStage(event.stage);
       if (typeof event.text === 'string' && event.text && onText) onText(event.text);
+      if (event.visual && onVisual) {
+        const visual = normalizeVisual(event.visual);
+        if (visual) onVisual(visual);
+      }
       if (event.error) throw new Error(event.error);
       if (event.result) {
         await reader.cancel().catch(() => undefined);
@@ -75,11 +84,12 @@ export async function sendQuery(
   body: ChatRequest,
   onStage?: QueryStageHandler,
   onText?: QueryTextHandler,
+  onVisual?: QueryVisualHandler,
 ): Promise<PipelineOutput> {
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), 120_000);
   try {
-    return await requestAnswer(body, controller.signal, onStage, onText);
+    return await requestAnswer(body, controller.signal, onStage, onText, onVisual);
   } catch (error) {
     if (controller.signal.aborted) {
       throw new ApiError(408, { detail: 'The answer took over two minutes. Try again or narrow your question.' });
@@ -95,6 +105,7 @@ async function requestAnswer(
   signal: AbortSignal,
   onStage?: QueryStageHandler,
   onText?: QueryTextHandler,
+  onVisual?: QueryVisualHandler,
 ): Promise<PipelineOutput> {
   const active = sessionGuard();
   const { user } = useAuthStore.getState();
@@ -131,7 +142,7 @@ async function requestAnswer(
     throw new ApiError(response.status, errorBody);
   }
 
-  return readStream(response, onStage, onText);
+  return readStream(response, onStage, onText, onVisual);
 }
 
 export function flagAnswer(body: FlagRequest): Promise<FlagResponse> {

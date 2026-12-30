@@ -10,14 +10,16 @@ import { Link } from 'react-router-dom';
 import { GoogleButton } from '../../components/GoogleButton';
 import { useAuth } from '../../hooks/useAuth';
 import { getErrorMessage } from '../../lib/errors';
+import { GuestEntry } from './GuestEntry';
 import { FormError } from './FormError';
 import { PasswordField } from './PasswordField';
 
 const PASSWORD_MIN = 8;
 
 export function SignupScreen() {
-  const { signup } = useAuth();
+  const { signup, status } = useAuth();
   const [name, setName] = useState('');
+  const [guestOpen, setGuestOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -46,6 +48,8 @@ export function SignupScreen() {
       setError(getErrorMessage(err));
     }
   };
+
+  if (guestOpen) return <GuestEntry backLabel="Back to sign up" onBack={() => setGuestOpen(false)} />;
 
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
@@ -109,6 +113,10 @@ export function SignupScreen() {
       <p className="auth-form__note">
         Already have an account? <Link to="/signin">Sign in</Link>
       </p>
+      <button className="auth-form__guest" type="button" disabled={status === 'loading'}
+        onClick={() => setGuestOpen(true)}>
+        Continue as guest
+      </button>
     </form>
   );
 }

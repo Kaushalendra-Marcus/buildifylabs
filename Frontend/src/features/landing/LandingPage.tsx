@@ -42,6 +42,9 @@ import {
 } from 'lucide-react';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { useRevealRoot } from './useRevealRoot';
+import { useAuthStore } from '../auth/auth-store';
+import { WEB_STARTERS } from '../chat/scope-store';
+import { ExploreWeb } from './ExploreWeb';
 import './landing.css';
 
 const SAMPLE_QUESTIONS = [
@@ -110,24 +113,29 @@ const DEMO_EXAMPLES: DemoExample[] = [
 
 export function LandingPage() {
   const navigate = useNavigate();
+  const user = useAuthStore(state => state.user);
+  const name = user?.name?.trim();
+  const guest = user?.plan === 'guest';
   const askId = useId();
   const [question, setQuestion] = useState('');
   const [demoTab, setDemoTab] = useState(0);
   const demo = DEMO_EXAMPLES[demoTab];
   const revealRef = useRevealRoot<HTMLElement>();
 
-  const submitAsk = (event: FormEvent) => {
-    event.preventDefault();
-    // The question rides along to signup so a new user lands in the
-    // chat with it intact.
-    if (question.trim()) {
+  function openQuestion(text: string) {
+    if (text.trim()) {
       try {
-        sessionStorage.setItem('bl-pending-question', question.trim());
+        sessionStorage.setItem('bl-pending-question', text.trim());
       } catch {
-        /* storage unavailable — still route to signup */
+        /* The chat still opens when browser storage is unavailable. */
       }
     }
-    navigate('/signup');
+    navigate(user ? '/app/chat' : '/signup');
+  }
+
+  const submitAsk = (event: FormEvent) => {
+    event.preventDefault();
+    openQuestion(question);
   };
 
   return (
@@ -145,16 +153,27 @@ export function LandingPage() {
             <a href="#product">Product</a>
             <a href="#how">How it works</a>
             <a href="#trust">Trust</a>
+            <a href="#explore">Live web</a>
+            <a href="#faq">FAQ</a>
           </div>
 
           <div className="bl-nav__actions">
             <ThemeToggle className="bl-nav__theme" />
-            <Link to="/signin" className="bl-nav__login">
-              Log in
-            </Link>
-            <Link to="/signup" className="bl-btn bl-btn--solid bl-btn--sm">
-              Start free <ArrowUpRight size={15} aria-hidden="true" />
-            </Link>
+            {user ? (
+              <>
+                {name && <span className="bl-nav__name">Hi, {name}</span>}
+                <Link to="/app" className="bl-btn bl-btn--solid bl-btn--sm">
+                  Workspace <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link to="/signin" className="bl-nav__login">Log in</Link>
+                <Link to="/signup" className="bl-btn bl-btn--solid bl-btn--sm">
+                  Start free <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
+              </>
+            )}
           </div>
         </nav>
       </header>
@@ -170,20 +189,20 @@ export function LandingPage() {
 
           <div className="bl-hero__inner">
             <p className="bl-pill bl-pill--accent">
-              No credit card required
+              {user ? (name ? `Welcome, ${name}!` : 'Welcome back') : 'No credit card required'}
               <span className="bl-pill__sep" aria-hidden="true" />
-              4 free questions
+              {user ? (guest ? 'Guest' : 'Workspace') : '4 free questions'}
               <ArrowRight size={14} aria-hidden="true" />
             </p>
 
             <h1 id="bl-hero-title" className="bl-hero__title">
-              Ask your business data{' '}
+              {guest ? 'Ask the web' : 'Ask your business data'}{' '}
               <span className="bl-hero__grad">anything.</span>
             </h1>
 
             <p className="bl-hero__sub">
-              Upload a spreadsheet, ask in plain English, and get the right chart,
-              the why behind it, and the exact query it came from.
+              {guest ? 'Explore public data and check the sources behind each answer.' :
+                'Upload a spreadsheet, ask in plain English, and get a chart and the query behind it.'}
             </p>
 
             <form
@@ -203,7 +222,7 @@ export function LandingPage() {
                   type="text"
                   value={question}
                   onChange={(event) => setQuestion(event.target.value)}
-                  placeholder="Why did revenue drop last week?"
+                  placeholder={guest ? 'Ask the web' : 'Why did revenue drop last week?'}
                   autoComplete="off"
                 />
                 <button type="submit" className="bl-btn bl-btn--solid">
@@ -213,7 +232,7 @@ export function LandingPage() {
 
               <div className="bl-ask__try">
                 <span className="bl-ask__try-label">Try</span>
-                {SAMPLE_QUESTIONS.map((sample) => (
+                {(guest ? WEB_STARTERS : SAMPLE_QUESTIONS).map((sample) => (
                   <button
                     key={sample}
                     type="button"
@@ -225,10 +244,10 @@ export function LandingPage() {
                 ))}
               </div>
 
-              <p className="bl-hero__note">
+              {!user && <p className="bl-hero__note">
                 4 free questions <i aria-hidden="true" /> No card to start{' '}
                 <i aria-hidden="true" /> Your data stays yours
-              </p>
+              </p>}
             </form>
 
             {/* Product preview — a browser window with three floating
@@ -921,6 +940,8 @@ export function LandingPage() {
           </div>
         </section>
 
+        <ExploreWeb onTry={openQuestion} />
+
         {/* ---------- CTA ---------- */}
         <section className="bl-cta bl-reveal" aria-labelledby="bl-cta-title">
           <div className="bl-cta__aurora" aria-hidden="true">
@@ -956,7 +977,7 @@ export function LandingPage() {
 
           <div className="bl-cta__inner">
             <p className="bl-pill bl-pill--accent">
-              <Sparkles size={14} aria-hidden="true" /> Start free
+              <Sparkles size={14} aria-hidden="true" /> {user ? 'Your workspace' : 'Start free'}
             </p>
             <h2 id="bl-cta-title">
               Your data. Your questions.
@@ -964,20 +985,17 @@ export function LandingPage() {
               <span>Your answers.</span>
             </h2>
             <p className="bl-cta__sub">
-              Upload your first CSV and ask your first question. You&apos;ll have
-              a traced answer in about a minute.
+              {user ? 'Start a new question or pick up a conversation from your history.' :
+                'Try a live web question as a guest or create an account to explore your files.'}
             </p>
             <div className="bl-cta__actions">
-              <Link to="/signup" className="bl-btn bl-btn--solid bl-btn--lg">
-                Start free <ArrowRight size={16} aria-hidden="true" />
+              <Link to={user ? '/app/chat' : '/signup'} className="bl-btn bl-btn--solid bl-btn--lg">
+                {user ? 'Open chat' : 'Start free'} <ArrowRight size={16} aria-hidden="true" />
               </Link>
-              <Link to="/app" className="bl-btn bl-btn--outline bl-btn--lg">
-                Open the app
+              <Link to={user ? '/app' : '/signin'} className="bl-btn bl-btn--outline bl-btn--lg">
+                {user ? 'Workspace' : 'Log in'}
               </Link>
             </div>
-            <p className="bl-cta__note">
-              4 free questions · No card · Your data stays yours
-            </p>
           </div>
         </section>
       </main>
@@ -1038,8 +1056,10 @@ export function LandingPage() {
 
           <nav aria-label="Account">
             <p className="bl-footer__head">Get started</p>
-            <Link to="/signup">Start free</Link>
-            <Link to="/signin">Log in</Link>
+            {user ? <Link to="/app/chat">Open chat</Link> : (
+              <><Link to="/signup">Start free</Link><Link to="/signin">Log in</Link></>
+            )}
+            <a href="#faq">FAQ</a>
             <a href="#how">See a sample answer</a>
           </nav>
         </div>

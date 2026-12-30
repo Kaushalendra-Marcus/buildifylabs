@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useThemeStore } from '../../lib/theme-store'
+import { useAuthStore } from '../auth/auth-store'
 import { LandingPage } from './LandingPage'
 
 beforeEach(() => {
+  useAuthStore.getState().signOut()
   localStorage.clear()
   sessionStorage.clear()
   useThemeStore.setState({ theme: 'system' })
@@ -199,4 +201,24 @@ describe('LandingPage', () => {
       '/signin',
     )
   })
+})
+
+it('lets visitors inspect a year and try the web question', async () => {
+  const user = userEvent.setup()
+  renderLanding()
+  await user.click(screen.getByRole('button', {name:'2020'}))
+  expect(screen.getByText('82.18')).toBeVisible()
+  await user.click(screen.getByText('Can I try it without an account?'))
+  expect(screen.getByText(/enter a nickname/i)).toBeVisible()
+  await user.click(screen.getByRole('button', {name:'Try this question'}))
+  expect(sessionStorage.getItem('bl-pending-question')).toContain('World Bank')
+})
+
+it('shows the signed-in name and workspace instead of login links', () => {
+  useAuthStore.setState({status:'authenticated', user:{name:'Ada', id:'demo', email:null, plan:'guest'}})
+  renderLanding()
+  const nav = within(screen.getByRole('navigation', {name:'Primary'}))
+  expect(nav.getByText('Hi, Ada')).toBeVisible()
+  expect(nav.getByRole('link', {name:'Workspace'})).toHaveAttribute('href','/app')
+  expect(screen.queryByText('Log in')).toBeNull()
 })

@@ -25,6 +25,13 @@ class GuestAuthRequest(BaseModel):
     # (unbounded input would be stored and indexed verbatim) and require enough
     # entropy to make guessing impractical. The frontend sends a UUID v4.
     device_id: str = Field(min_length=8, max_length=128)
+    # Omitted on automatic device recovery and by older clients.
+    name: Optional[str] = Field(default=None, min_length=1, max_length=60)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim_name(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class TokenResponse(BaseModel):

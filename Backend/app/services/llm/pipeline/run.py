@@ -653,6 +653,8 @@ async def run_pipeline(
                 logger.info("Chart follow-up resolved from prior answer rows.")
                 narrate_rows = prior_data.get("rows", []) or []
 
+        if on_token and any(item.kind == "graph" for item in decision.visual_plan or []):
+            await emit("chart_pending")
         await emit("narrating")
         # Only the first narration streams: anti-loop re-narrations below run
         # non-streamed so the client never sees two answers concatenated.

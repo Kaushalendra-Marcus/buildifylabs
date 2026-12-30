@@ -3099,3 +3099,55 @@
     transition: none;
   }
 }
+
+.bl-explore .bl-band__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 92px);
+}
+.bl-explore { background: linear-gradient(120deg, var(--bl-surface), var(--bl-accent-soft)); }
+.bl-explore .bl-btn { margin-top: 28px; }
+.bl-web-figure {
+  margin: 0;
+  padding: clamp(18px, 3vw, 36px);
+  background: var(--bl-surface);
+  border-radius: 24px;
+  border: 1px solid var(--bl-line);
+  box-shadow: var(--bl-shadow-md);
+  color: var(--bl-body);
+  font-size: 14px;
+}
+.bl-web-figure figcaption { color: var(--bl-ink); font-weight: 500; font-size: 18px; }
+.bl-web-figure strong { font-size: clamp(36px, 4vw, 54px); font-weight: 500; color: var(--bl-ink); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.bl-web-figure > svg { display: block; width: 100%; margin-top: 16px; font-size: 15px; }
+.bl-web-figure rect { cursor: pointer; }
+.bl-year { display: flex; justify-content: space-between; margin-left: 6%; }
+.bl-year button {
+  padding: 9px 0;
+  width: 17%;
+  font: inherit;
+  font-size: clamp(12px, 1.2vw, 14px);
+  background: transparent;
+  border: none;
+  border-radius: 12px;
+  color: inherit;
+  cursor: pointer;
+}
+.bl-year button:hover { background: var(--bl-surface-2); }
+.bl-year button[aria-pressed=true] { background: var(--bl-accent-soft); color: var(--bl-accent-ink); font-weight: 600; }
+.bl-web-figure a { display: inline-flex; align-items: center; gap: 4px; margin-top: 22px; font-size: 13px; color: var(--bl-accent-ink); }
+.bl-faq .bl-band__inner { max-width: 820px; }
+.bl-faq details { border-top: 1px solid var(--bl-line-strong); }
+.bl-faq details:last-child { border-bottom: 1px solid var(--bl-line-strong); }
+.bl-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 18px; cursor: pointer; list-style: none; padding-block: 22px; font-size: clamp(17px, 2vw, 22px); letter-spacing: -.025em; }
+.bl-faq summary::-webkit-details-marker { display: none; }
+.bl-faq summary svg { flex: none; color: var(--bl-accent); }
+.bl-faq details[open] svg { transform: rotate(45deg); }
+.bl-faq details p { color: var(--bl-body); line-height: 1.65; margin: 0 0 22px; max-width: 68ch; }
+.bl-nav__name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 860px) {
+  .bl-explore .bl-band__inner { grid-template-columns: minmax(0, 1fr); }
+  .bl-nav__name { display: none; }
+}
+.bl-hero__inner > .bl-pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }

@@ -89,6 +89,7 @@
 }
 
 .overview__title {
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 30px;
   line-height: 1.2;

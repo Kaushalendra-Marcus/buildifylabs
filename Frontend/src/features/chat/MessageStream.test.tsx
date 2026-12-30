@@ -5,7 +5,7 @@
  * fallback neutral notice), hedged "Possible factors" label, and the trust
  * footer sits on every non-fallback/non-clarification answer.
  */
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MessageStream } from './MessageStream'
@@ -590,6 +590,8 @@ describe('MessageStream — intelligence styling', () => {
     expect(vi.mocked(sendQuery)).toHaveBeenCalledWith(
       expect.objectContaining({ query: 'Break it down by region?' }),
       expect.any(Function),
+      expect.any(Function),
+      expect.any(Function),
     )
     const messages = useChatStore.getState().messages
     const userMsg = messages[messages.length - 2]
@@ -671,4 +673,50 @@ describe('stripPriorOptionAnswer', () => {
       expect(userMsg.content).toBe('startup ideas - Revenue ways')
     }
   })
+})
+
+it('replaces a delayed chart skeleton with the SSE preview, then one final chart', async () => {
+  const store = useChatStore.getState()
+  store.addUserMessage('Chart monthly revenue')
+  store.setPending('thinking')
+  store.setPendingStage('chart_pending')
+  store.appendStreamingText('Revenue grew.')
+  render(<MessageStream />)
+  expect(screen.queryByLabelText('Preparing chart')).toBeNull()
+  expect(await screen.findByLabelText('Preparing chart')).toBeVisible()
+  const output = makeOutput({answer:'Revenue grew.', visuals:[{
+    visual_type:'graph', title:'Monthly revenue',
+    props:{chart_type:'bar', labels:['Jan','Feb'], datasets:[{name:'Sales',values:[10,20]}]},
+  }]})
+  act(() => store.appendStreamingVisual(output.visuals[0]))
+  expect(screen.queryByLabelText('Preparing chart')).toBeNull()
+  expect(screen.getByText('Monthly revenue')).toBeVisible()
+  act(() => {
+    store.addAssistantMessage(output)
+    store.setPending(null)
+  })
+  expect(screen.getAllByText('Monthly revenue')).toHaveLength(1)
+  expect(screen.queryByLabelText('Answer streaming')).toBeNull()
+})
+
+it('keeps unfinished text and chart previews in the thread that requested them', () => {
+  const store = useChatStore.getState()
+  store.addUserMessage('Previous question')
+  const previous = useChatStore.getState().activeConversationId!
+  store.newChat()
+  store.addUserMessage('Plot sales')
+  const current = useChatStore.getState().activeConversationId!
+  store.setPending('thinking')
+  store.appendStreamingText('Sales are up')
+  store.appendStreamingVisual({
+    visual_type: 'graph', title: 'Sales trend',
+    props: { chart_type: 'line', labels: ['Jan','Feb'], datasets: [{name:'Sales', values:[1,2]}] },
+  })
+  store.selectConversation(previous)
+  render(<MessageStream />)
+  expect(screen.queryByText('Sales trend')).toBeNull()
+  expect(screen.queryByText('Sales are up')).toBeNull()
+  act(() => store.selectConversation(current))
+  expect(screen.getByText('Sales trend')).toBeVisible()
+  expect(screen.getByText('Sales are up')).toBeVisible()
 })

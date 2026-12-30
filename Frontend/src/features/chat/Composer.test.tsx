@@ -122,6 +122,7 @@ describe('Composer (F5, specs/14 §5)', () => {
       },
       expect.any(Function),
       expect.any(Function),
+      expect.any(Function),
     )
 
     const quota = useQuotaStore.getState()
@@ -138,7 +139,8 @@ describe('Composer (F5, specs/14 §5)', () => {
 
   it('feeds stream stages into the store while sending', async () => {
     signedInAs('free')
-    vi.mocked(sendQuery).mockResolvedValue(makeOutput())
+    let finish!: (output: PipelineOutput) => void
+    vi.mocked(sendQuery).mockReturnValue(new Promise(resolve => { finish = resolve }))
     const user = userEvent.setup()
     render(<Composer />)
 
@@ -158,6 +160,9 @@ describe('Composer (F5, specs/14 §5)', () => {
     onText?.('live ')
     onText?.('prose.')
     expect(useChatStore.getState().streamingText).toBe('live prose.')
+    finish(makeOutput())
+    await Promise.resolve()
+    expect(useChatStore.getState().streamingText).toBeNull()
   })
 
   it('Enter (without Shift) also sends the draft', async () => {
@@ -176,6 +181,7 @@ describe('Composer (F5, specs/14 §5)', () => {
         source_scope: 'own_data',
         thread_id: useChatStore.getState().activeConversationId ?? undefined,
       },
+      expect.any(Function),
       expect.any(Function),
       expect.any(Function),
     )

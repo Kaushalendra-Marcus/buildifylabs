@@ -102,6 +102,8 @@ describe('Auth screens (F1)', () => {
         screen.getByRole('button', { name: 'Continue as guest' }),
       )
 
+      await user.type(screen.getByLabelText('Display name'), 'Ada')
+      await user.click(screen.getByRole('button', { name: 'Continue as guest' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Too many requests. Please try again later.',
       )
@@ -124,10 +126,13 @@ describe('Auth screens (F1)', () => {
         name: 'Continue as guest',
       })
       await user.click(guestButton)
+      await user.type(screen.getByLabelText('Display name'), '  Ada  ')
+      await user.click(screen.getByRole('button', { name: 'Continue as guest' }))
+      expect(authApi.guest).toHaveBeenCalledWith({name: 'Ada', device_id: expect.any(String)})
       await vi.waitFor(() =>
         expect(useAuthStore.getState().status).toBe('authenticated'),
       )
-      await user.click(guestButton)
+      await user.click(screen.getByRole('button', { name: 'Continue as guest' }))
 
       const deviceIds = vi
         .mocked(authApi.guest)
@@ -139,6 +144,18 @@ describe('Auth screens (F1)', () => {
   })
 
   describe('SignupScreen', () => {
+    it('offers guest entry without requiring email and preserves the signup draft on back', async () => {
+      const user = userEvent.setup()
+      render(<MemoryRouter><SignupScreen /></MemoryRouter>)
+      await user.type(screen.getByLabelText('Email'), 'ada@example.com')
+      await user.click(screen.getByRole('button', { name: 'Continue as guest' }))
+      await user.type(screen.getByLabelText('Display name'), '   ')
+      expect(screen.getByRole('button', { name: 'Continue as guest' })).toBeDisabled()
+      await user.click(screen.getByRole('button', { name: 'Back to sign up' }))
+      expect(screen.getByLabelText('Email')).toHaveValue('ada@example.com')
+      expect(authApi.guest).not.toHaveBeenCalled()
+    })
+
     it('blocks a password shorter than 8 chars without calling the API', async () => {
       const user = userEvent.setup()
 

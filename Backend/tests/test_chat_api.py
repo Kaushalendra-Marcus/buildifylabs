@@ -1367,3 +1367,23 @@ def test_change_ignores_new_filters_and_ambiguous_dates():
     assert series_change(payload, ("2023", "2024")) is None
     response = series_change(payload, ("march 1, 2025", "march 12"))
     assert "decreased by 10 people" in response.answer
+
+
+def test_stream_sends_verified_chart_before_logged_result(client, seed, monkeypatch):
+    from app.services.public_series import _series
+
+    async def series(query):
+        return _series("Population rose", "Population by year", "Population", "people",
+                       {"2019": 100, "2020": 123}, "line", "World Bank", "https://api.worldbank.org/")
+
+    monkeypatch.setattr("app.routes.chat.public_series", series)
+    response = client.post("/chat/stream", json={
+        "query": "Chart population by year", "source_scope": "live_web", "thread_id": "chart-sse",
+    })
+    events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+    assert events[0] == {"stage": "chart_pending"}
+    result = events[-1]["result"]
+    assert result["query_log_id"]
+    assert [e for e in events if "text" in e or "visual" in e] == [
+        {"text": result["answer"]}, {"visual": result["visuals"][0]},
+    ]

@@ -10,11 +10,11 @@ export function isTimelineRequest(query: string) {
   return /\b(timeline|chronology|news|headlines|events|milestones|developments|updates|what happened|what.s going on)\b/i.test(query);
 }
 
-export function resultVisuals(output: PipelineOutput, query: string) {
+export function resultVisuals(output: Pick<PipelineOutput, 'visuals' | 'web_sources' | 'news_context'>, query: string, web = Boolean(output.web_sources?.length || output.news_context?.length)) {
   return output.visuals.filter(v => {
     if (v.visual_type !== 'table') return true;
     const columns = (v.props as TableProps).columns?.join('|');
-    if (query && (output.web_sources?.length || output.news_context?.length) &&
+    if (query && web &&
         !isTimelineRequest(query) && (v.title === 'Timeline' || columns === 'Date|Event')) return false;
     return !(v.title === 'Figures cited' && columns === 'Figure|Context') &&
       !(v.title === 'Recommended' && columns === 'Item|Source');

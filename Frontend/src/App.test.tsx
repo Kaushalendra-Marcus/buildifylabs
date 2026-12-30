@@ -59,7 +59,7 @@ describe('App routing (F1 auth screens + landing)', () => {
 
     render(<App />)
     // AppShell index route is the Overview dashboard (KPI cards + checklist).
-    expect(await screen.findByText(/namaste, ada/i)).toBeInTheDocument()
+    expect(await screen.findByText(/welcome, ada/i)).toBeInTheDocument()
     expect(screen.getAllByRole('navigation', { name: 'Primary' }).length).toBeGreaterThanOrEqual(1)
   })
 

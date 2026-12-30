@@ -266,3 +266,22 @@ it('ends a stalled answer without automatically submitting another request', asy
     vi.useRealTimers()
   }
 })
+
+it('streams validated visuals and text before the final result across split SSE frames', async () => {
+  const visual = { visual_type:'graph', title:'Sales', props:{
+    chart_type:'bar', labels:['A','B'], datasets:[{name:'Sales', values:[12,20]}],
+  }}
+  const events = [{text:'Sales'}, {visual:{...visual,props:{}}}, {visual}, {result:{...OUTPUT, visuals:[visual]}}]
+  const bytes = new TextEncoder().encode(events.map(e => 'data: ' + JSON.stringify(e) + '\r\n\r\n').join(''))
+  const body = new ReadableStream({start(controller) {
+    for (let i = 0; i < bytes.length; i += 9) controller.enqueue(bytes.slice(i,i+9))
+    controller.close()
+  }})
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)))
+  try {
+    const calls: string[] = []
+    const result = await sendQuery({query:'chart'}, undefined, t => calls.push(t), v => calls.push(v.title))
+    expect(calls).toEqual(['Sales','Sales'])
+    expect(result.visuals).toHaveLength(1)
+  } finally { vi.unstubAllGlobals() }
+})

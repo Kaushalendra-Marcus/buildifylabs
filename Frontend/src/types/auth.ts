@@ -37,6 +37,7 @@ export interface SigninRequest {
 }
 
 export interface GuestRequest {
+  name?: string;
   device_id: string;
 }
 

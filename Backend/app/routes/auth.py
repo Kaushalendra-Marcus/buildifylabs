@@ -64,7 +64,7 @@ async def signin(data: LoginRequest, db: AsyncSession = Depends(get_db)):
     dependencies=[Depends(guest_rate_limit)],
 )
 async def guest(data: GuestAuthRequest, db: AsyncSession = Depends(get_db)):
-    return await create_guest_user(db, data.device_id)
+    return await create_guest_user(db, data.device_id, data.name)
 
 
 @router.post("/google", response_model=AuthResponse)

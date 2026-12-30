@@ -1,5 +1,4 @@
-import { sessionGuard } from '../../../lib/account-storage';
-import { documentFilter } from '../doc-filter-store';
+import { sendChat } from '../send-chat';
 /**
  * ClarificationMessage (specs/14 §4.3) — visually distinct from the answer:
  * accent left edge, the `question`, and `options[]` as tappable pill buttons.
@@ -10,13 +9,9 @@ import { documentFilter } from '../doc-filter-store';
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { SendHorizontal } from 'lucide-react';
-import { sendQuery } from '../../../api/chat';
 import { useChatStore } from '../chat-store';
-import { useQuotaStore, WINDOW_MS } from '../quota-store';
 import { useAnswerScope } from '../scope-store';
 import type { PipelineOutput } from '../../../types/chat';
-import { getErrorMessage } from '../../../lib/errors';
-import { isQuotaError } from '../../../lib/http';
 import { AssistantIdentity } from './AssistantIdentity';
 import { renderInlineMarkdown } from './inline-markdown';
 import { stripPriorOptionAnswer } from './clarification-thread';
@@ -27,10 +22,6 @@ export function ClarificationMessage({ output }: { output: PipelineOutput }) {
   const messages = index < 0 ? [] : history.slice(0, index).filter(
     msg => msg.conversationId === history[index].conversationId,
   );
-  const addUserMessage = useChatStore((state) => state.addUserMessage);
-  const addAssistantMessage = useChatStore((state) => state.addAssistantMessage);
-  const addSystemNotice = useChatStore((state) => state.addSystemNotice);
-  const setPending = useChatStore((state) => state.setPending);
   const scope = useAnswerScope();
   const [customReply, setCustomReply] = useState('');
   const customInputId = useId();
@@ -76,43 +67,7 @@ export function ClarificationMessage({ output }: { output: PipelineOutput }) {
     // Combine the original query with the clarification response
     const base = stripPriorOptionAnswer(originalUserMessage, priorOptions);
     const followUp = base ? `${base} - ${answer}` : answer;
-    addUserMessage(followUp);
-    const active = sessionGuard();
-    const conversationId = useChatStore.getState().activeConversationId;
-    setPending('thinking');
-
-    try {
-      const response = await sendQuery({
-        query: followUp,
-        source_scope: scope,
-        ...documentFilter(scope),
-        thread_id: conversationId ?? undefined,
-      }, (stage) => active() && useChatStore.getState().setPendingStage(stage));
-      if (!active()) return;
-      useQuotaStore.getState().recordQuestion();
-      addAssistantMessage(response, conversationId);
-    } catch (caught) {
-      if (!active()) return;
-      if (isQuotaError(caught)) {
-        if (caught.body.contact_form) {
-          useQuotaStore.getState().applyLifetimeExhausted();
-          addSystemNotice('lifetime-cap', null, null, conversationId);
-        } else {
-          useQuotaStore.getState().applyWindowExhausted();
-          const started = useQuotaStore.getState().windowStartedAt;
-          addSystemNotice(
-            'window-exhausted',
-            started === null ? null : started + WINDOW_MS,
-            null,
-            conversationId,
-          );
-        }
-      } else {
-        addSystemNotice('error', null, getErrorMessage(caught), conversationId);
-      }
-    } finally {
-      if (active()) setPending(null);
-    }
+    await sendChat(followUp, scope);
   };
 
   const handleCustomSubmit = (event: FormEvent<HTMLFormElement>) => {

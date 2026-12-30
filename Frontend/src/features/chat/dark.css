@@ -11,6 +11,29 @@
 /* Fox orange for actions, with higher contrast ink for small labels. */
 :root:has(.chat-workspace) {
   --brand: #ff791e;
+  .app-shell__link--active, .history-rail__conversation--active {
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface-card));
+    border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--text-primary);
+    border-radius: 11px;
+    box-shadow: none;
+    font-weight: 600;
+  }
+  .app-shell__link--active svg { color: var(--accent); }
+  .history-rail__conversation--active {
+    position: relative;
+    padding-right: 28px;
+  }
+  .history-rail__conversation--active::after {
+    content: '';
+    position: absolute;
+    right: 12px;
+    top: calc(50% - 3px);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--brand);
+  }
   --on-accent: #201006;
   --focus-ring: #ff791e45;
   --selected: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -88,18 +111,6 @@
   .app-shell__link, .history-rail__conversation, .app-shell__palette-trigger {
     border-radius: 8px;
   }
-
-  .app-shell__link--active, .app-shell__link--active svg,
-  .history-rail__conversation--active {
-    color: var(--text-primary);
-    border-color: transparent;
-  }
-
-  .app-shell__link--active, .history-rail__conversation--active {
-    background: var(--selected);
-    box-shadow: inset 2px 0 var(--accent);
-  }
-  .app-shell__link--active svg { color: var(--accent); }
 
   .chat-workspace__main, .chat-header, .composer {
     background: var(--surface-page);

@@ -1466,3 +1466,30 @@
     font-size: 12px;
   }
 }
+
+.chart-skeleton {
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.chart-skeleton div {
+  height: clamp(120px, 22vh, 210px);
+  display: flex;
+  justify-content: space-around;
+  align-items: end;
+  border-bottom: 1px solid var(--border-default);
+}
+.chart-skeleton i {
+  width: min(11%, 54px);
+  border-radius: 6px 6px 0 0;
+  background: color-mix(in srgb, var(--text-muted) 20%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chart-skeleton div { animation: chart-pulse 1.1s ease-in-out infinite alternate; }
+}
+@keyframes chart-pulse { from { opacity: .45; } to { opacity: 1; } }
