@@ -34,7 +34,7 @@ describe('LandingPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Ask a business question' })).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: /not a black box/i }),
+      screen.getByRole('heading', { name: /SQL behind your spreadsheet analysis/i }),
     ).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Primary' })
     expect(within(nav).getByRole('link', { name: /start free/i })).toHaveAttribute(

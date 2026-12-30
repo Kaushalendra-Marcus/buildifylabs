@@ -4,7 +4,7 @@
  * Art direction follows the clean, soft-landing reference: a lilac wash,
  * oversized centered display type, rounded full-width panels, floating
  * product cards, pill badges, and a lot of whitespace. All copy is
- * BuildifyLabs': upload a spreadsheet, ask in plain English, and get a
+ * Buildify Labs': upload a spreadsheet, ask in plain English, and get a
  * chart, the why, and the exact query behind it.
  *
  * Behavior:
@@ -142,11 +142,11 @@ export function LandingPage() {
     <div className="bl-landing">
       <header className="bl-navwrap">
         <nav className="bl-nav bl-shell" aria-label="Primary">
-          <Link to="/" className="bl-brand" aria-label="BuildifyLabs home">
+          <Link to="/" className="bl-brand" aria-label="Buildify Labs home">
             <span className="bl-brand__mark" aria-hidden="true">
               <img src="/logo.png" alt="" />
             </span>
-            <span className="bl-brand__name">BuildifyLabs</span>
+            <span className="bl-brand__name">Buildify Labs</span>
           </Link>
 
           <div className="bl-nav__links">
@@ -202,7 +202,7 @@ export function LandingPage() {
 
             <p className="bl-hero__sub">
               {guest ? 'Explore public data and check the sources behind each answer.' :
-                'Upload a spreadsheet, ask in plain English, and get a chart and the query behind it.'}
+                'Analyze Excel and CSV files with AI, ask questions about PDFs, or search the live web. Turn your results into interactive charts.'}
             </p>
 
             <form
@@ -273,7 +273,7 @@ export function LandingPage() {
                     <i />
                   </span>
                   <span className="bl-app__url">
-                    <Lock size={10} /> app.buildifylabs.in
+                    <Lock size={10} /> buildifylabs.vercel.app
                   </span>
                   <span className="bl-app__quota">4 of 4 questions left</span>
                 </div>
@@ -309,7 +309,7 @@ export function LandingPage() {
                           Buildify Intelligence
                         </span>
                         <p>
-                          Revenue fell <strong>7.4%</strong> week over week —
+                          Revenue fell <strong>7.4%</strong> week over week,
                           driven by the West region and two paused wholesale
                           accounts.
                         </p>
@@ -391,7 +391,7 @@ export function LandingPage() {
         </section>
 
         {/* ---------- AUDIENCE ---------- */}
-        <section className="bl-audience bl-reveal" aria-label="Who BuildifyLabs is for">
+        <section className="bl-audience bl-reveal" aria-label="Who Buildify Labs is for">
           <p className="bl-audience__caption">
             Built for operators who live in spreadsheets
           </p>
@@ -499,8 +499,8 @@ export function LandingPage() {
                   <span className="bl-step__num">Step 03</span>
                   <h3>Trace the answer</h3>
                   <p>
-                    Every answer carries its chart, the why behind it, and the
-                    exact query — with confidence, citations, and a flag path.
+                    Check spreadsheet results against the generated SQL, or open
+                    the citations behind a web answer.
                   </p>
                 </div>
               </article>
@@ -513,12 +513,12 @@ export function LandingPage() {
           <div className="bl-band__inner">
             <div className="bl-band__head">
               <p className="bl-pill">
-                <Star size={14} aria-hidden="true" /> Why BuildifyLabs
+                <Star size={14} aria-hidden="true" /> Why Buildify Labs
               </p>
               <h2>Answers you can check, not just trust.</h2>
               <p className="bl-band__sub">
                 A business copilot should show its work. Every part of
-                BuildifyLabs is built to make the answer auditable.
+                Buildify Labs is built to make the answer auditable.
               </p>
             </div>
 
@@ -529,8 +529,8 @@ export function LandingPage() {
                 </span>
                 <h3>Scoped by design</h3>
                 <p>
-                  One table per workspace. A generated query can never read
-                  another workspace&apos;s rows — no shared tables, no leaks.
+                  Choose the files you want to analyze. Spreadsheet queries
+                  run against the data in your workspace.
                 </p>
               </article>
 
@@ -540,8 +540,8 @@ export function LandingPage() {
                 </span>
                 <h3>Show the query</h3>
                 <p>
-                  Every answer carries its SQL plus a raw data preview. Open it,
-                  read it, and audit any number in one click.
+                  See how Buildify Labs translates plain English into SQL. Check
+                  the selected columns, filters and sample rows.
                 </p>
               </article>
 
@@ -566,10 +566,10 @@ export function LandingPage() {
               <p className="bl-pill">
                 <ShieldCheck size={14} aria-hidden="true" /> Trust
               </p>
-              <h2>Not a black box. A real query per answer.</h2>
+              <h2>See the SQL behind your spreadsheet analysis.</h2>
               <p className="bl-band__sub">
-                Every answer ships with the exact SQL and raw data behind it, so
-                you can check the work — not just the conclusion.
+                Check how a sales total was calculated. Compare the query with
+                the underlying rows before sharing the result.
               </p>
 
               <ul className="bl-checklist">
@@ -652,8 +652,8 @@ export function LandingPage() {
               </p>
               <h2>Four questions. Four traced answers.</h2>
               <p className="bl-band__sub">
-                Every answer arrives with its chart, its reasoning, and the
-                query behind it. Pick one to see the shape.
+                Explore sample sales reports with bar charts, regional comparisons,
+                a revenue forecast and a breakdown by channel.
               </p>
             </div>
 
@@ -1007,7 +1007,7 @@ export function LandingPage() {
         <figure className="bl-footer__scene">
           <img
             src="/login.png"
-            alt="The BuildifyLabs fox working on a laptop beside books labelled Graph, Sales, and Statics"
+            alt="The Buildify Labs fox working on a laptop beside books labelled Graph, Sales, and Statics"
             width={1536}
             height={1024}
             loading="lazy"
@@ -1020,7 +1020,7 @@ export function LandingPage() {
               <span className="bl-brand__mark" aria-hidden="true">
                 <img src="/logo.png" alt="" />
               </span>
-              BuildifyLabs
+              Buildify Labs
             </p>
             <p className="bl-footer__tag">
               The AI business intelligence copilot for people who&apos;d rather
@@ -1033,7 +1033,7 @@ export function LandingPage() {
 
           <nav aria-label="Product">
             <p className="bl-footer__head">Product</p>
-            <a href="#product">Why BuildifyLabs</a>
+            <a href="#product">Why Buildify Labs</a>
             <a href="#how">How it works</a>
             <a href="#trust">Trust</a>
             <Link to="/app">Open the app</Link>
@@ -1046,7 +1046,7 @@ export function LandingPage() {
                 <ShieldCheck size={15} aria-hidden="true" /> Scoped queries only
               </li>
               <li>
-                <Code2 size={15} aria-hidden="true" /> SQL on every answer
+                <Code2 size={15} aria-hidden="true" /> SQL for spreadsheet queries
               </li>
               <li>
                 <Search size={15} aria-hidden="true" /> Export or delete anytime
@@ -1065,7 +1065,7 @@ export function LandingPage() {
         </div>
 
         <div className="bl-footer__bar">
-          <p>© 2026 BuildifyLabs</p>
+          <p>© 2026 Buildify Labs</p>
           <p className="bl-footer__note">Answers trace to real queries</p>
         </div>
       </footer>

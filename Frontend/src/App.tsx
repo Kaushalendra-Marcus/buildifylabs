@@ -48,9 +48,26 @@ const DataPage = lazy(() => import('./features/data/DataPage').then(m => ({ defa
  * VITE_GA_MEASUREMENT_ID is set; Vercel Web Analytics is served by Vercel
  * (no-op in local dev) once enabled for the project.
  */
+const pageNames: Record<string, string> = {
+  '/app': 'Overview',
+  '/app/chat': 'Chat',
+  '/app/data': 'Data',
+  '/app/reports': 'Reports',
+  '/app/activity': 'Activity',
+  '/signin': 'Sign in',
+  '/signup': 'Create account',
+  '/forgot-password': 'Forgot password',
+  '/reset-password': 'Reset password',
+  '/verify-email': 'Verify email',
+};
+
 function RouteTracker() {
   const location = useLocation();
   const path = location.pathname + location.search;
+  useEffect(() => {
+    const page = pageNames[location.pathname.replace(/\/$/, '')];
+    document.title = page ? page + ' | Buildify Labs' : 'Buildify Labs | AI Data Analysis for Excel, CSV and PDF';
+  }, [location.pathname]);
   useEffect(() => {
     initAnalytics();
   }, []);

@@ -104,7 +104,7 @@ export function AppShell() {
             className="app-shell__collapse-btn"
             onClick={toggleNav}
             aria-label="Hide navigation"
-            title="Hide navigation (Ctrl+Shift+B) — more space for content"
+            title="Hide navigation (Ctrl+Shift+B)"
           >
             <PanelLeftClose size={16} aria-hidden="true" />
           </button>

@@ -41,7 +41,7 @@ export function ChatHeader({ railOpen, onToggleRail, navOpen, onToggleNav }: Cha
             aria-expanded={navVisible}
             title={
               navVisible
-                ? 'Hide navigation (Ctrl+Shift+B) — more space'
+                ? 'Hide navigation (Ctrl+Shift+B)'
                 : 'Show navigation (Ctrl+Shift+B)'
             }
             onClick={onToggleNav}
@@ -60,7 +60,7 @@ export function ChatHeader({ railOpen, onToggleRail, navOpen, onToggleNav }: Cha
           aria-expanded={railOpen}
           title={
             railOpen
-              ? 'Hide chat history (Ctrl+B) — more space'
+              ? 'Hide chat history (Ctrl+B)'
               : 'Show chat history (Ctrl+B)'
           }
           onClick={onToggleRail}

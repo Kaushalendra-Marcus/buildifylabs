@@ -3151,3 +3151,11 @@
   .bl-nav__name { display: none; }
 }
 .bl-hero__inner > .bl-pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+/* The static page is readable before React takes over, even without JS. */
+.public-preview .bl-reveal { opacity: 1; transform: none; }
+@media (max-width: 360px) {
+  .bl-nav .bl-brand { gap: 5px; }
+  .bl-nav .bl-brand__name { font-size: 13px; }
+  .bl-nav .bl-nav__actions { gap: 4px; }
+}

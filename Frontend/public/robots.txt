@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://buildifylabs.in/sitemap.xml
+Sitemap: https://buildifylabs.vercel.app/sitemap.xml

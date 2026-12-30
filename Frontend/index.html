@@ -2,13 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Tab/bookmark icons: versioned hrefs bust Chrome's aggressive
-         favicon cache on every deploy (a stale "no icon" entry otherwise
-         pins the default globe). SVG first (crisp at any size), small PNG
-         fallback for renderers without SVG-icon support; the 1.6MB brand
-         logo is deliberately NOT an icon candidate. -->
-    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=2" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=2" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f2f6" />
@@ -18,58 +13,55 @@
       href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap"
       rel="stylesheet"
     />
-    <title>BuildifyLabs — Ask Your Business Data Anything</title>
-    <meta
-      name="description"
-      content="BuildifyLabs is an AI business intelligence copilot: upload a CSV, PDF, or spreadsheet, ask in plain English, and get the right chart, the why behind it, and the exact query it came from. 4 free questions, no card to start."
-    />
-    <meta
-      name="keywords"
-      content="AI business intelligence, ask your data, CSV to chart, natural language SQL, SMB analytics, data copilot, BuildifyLabs"
-    />
-    <meta name="author" content="BuildifyLabs" />
-    <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://buildifylabs.in/" />
-
-    <!-- Open Graph (link previews: WhatsApp, LinkedIn, Facebook, Google) -->
+    <title>Buildify Labs | AI Data Analysis for Excel, CSV and PDF</title>
+    <meta name="description" content="Ask questions about Excel spreadsheets, CSV files and PDFs with Buildify Labs. Create interactive charts, check SQL queries and search the web with citations." />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <link rel="canonical" href="https://buildifylabs.vercel.app/" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="BuildifyLabs" />
-    <meta property="og:title" content="BuildifyLabs — Ask Your Business Data Anything" />
-    <meta
-      property="og:description"
-      content="Upload a spreadsheet, ask in plain English, and get the right chart, the why behind it, and the exact query it came from."
-    />
-    <meta property="og:url" content="https://buildifylabs.in/" />
-    <meta property="og:image" content="https://buildifylabs.in/login.png" />
+    <meta property="og:site_name" content="Buildify Labs" />
+    <meta property="og:title" content="Buildify Labs | AI Data Analysis for Excel, CSV and PDF" />
+    <meta property="og:description" content="Turn spreadsheet questions into interactive charts, explore PDFs and check answers against live web sources." />
+    <meta property="og:url" content="https://buildifylabs.vercel.app/" />
+    <meta property="og:image" content="https://buildifylabs.vercel.app/login.png" />
     <meta property="og:image:width" content="1536" />
     <meta property="og:image:height" content="1024" />
-    <meta
-      property="og:image:alt"
-      content="BuildifyLabs — AI answers traced to real queries"
-    />
-    <meta property="og:locale" content="en_US" />
-
-    <!-- Twitter / X -->
+    <meta property="og:image:alt" content="Buildify Labs fox working on a laptop beside analytics books" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="BuildifyLabs — Ask Your Business Data Anything" />
-    <meta
-      name="twitter:description"
-      content="Upload a spreadsheet, ask in plain English, and get the right chart, the why behind it, and the exact query it came from."
-    />
-    <meta name="twitter:image" content="https://buildifylabs.in/login.png" />
-
-    <!-- Structured data: organization + product -->
+    <meta name="twitter:title" content="Buildify Labs | AI Data Analysis for Excel, CSV and PDF" />
+    <meta name="twitter:description" content="Explore spreadsheets, PDFs and web sources with AI. Turn business questions into charts and inspect the underlying SQL." />
+    <meta name="twitter:image" content="https://buildifylabs.vercel.app/login.png" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "BuildifyLabs",
-        "url": "https://buildifylabs.in/",
-        "applicationCategory": "BusinessApplication",
-        "operatingSystem": "Web",
-        "description": "AI business intelligence copilot: upload business data, ask in plain English, get charts, explanations, and traceable queries.",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "publisher": { "@type": "Organization", "name": "BuildifyLabs", "url": "https://buildifylabs.in/" }
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://buildifylabs.vercel.app/#website",
+            "url": "https://buildifylabs.vercel.app/",
+            "name": "Buildify Labs",
+            "alternateName": ["BuildifyLabs", "Buildfy Labs"],
+            "publisher": { "@id": "https://buildifylabs.vercel.app/#organization" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://buildifylabs.vercel.app/#organization",
+            "name": "Buildify Labs",
+            "url": "https://buildifylabs.vercel.app/",
+            "logo": "https://buildifylabs.vercel.app/apple-touch-icon.png"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://buildifylabs.vercel.app/#application",
+            "name": "Buildify Labs",
+            "url": "https://buildifylabs.vercel.app/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "description": "AI data analysis for spreadsheets, PDF documents and live web sources.",
+            "featureList": ["CSV and Excel analysis", "PDF question answering", "Natural language to SQL", "Interactive charts", "Web search with citations"],
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "name": "Free plan" },
+            "publisher": { "@id": "https://buildifylabs.vercel.app/#organization" }
+          }
+        ]
       }
     </script>
   </head>
