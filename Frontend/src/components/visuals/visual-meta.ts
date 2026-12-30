@@ -189,3 +189,10 @@ export function isAnnualComparison({
 export function currencyPrefix(currency: GraphProps['currency']) {
   return currency === 'INR' ? '₹' : currency === 'USD' ? '$' : '';
 }
+
+export function seriesDisplay(value: number) {
+  // Keep small non-zero measurements visible and leave the raw data intact.
+  return value.toLocaleString('en-US', Math.abs(value) < 0.01
+    ? { maximumSignificantDigits: 3 }
+    : { maximumFractionDigits: 2 });
+}

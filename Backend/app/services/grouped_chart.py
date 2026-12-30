@@ -130,9 +130,10 @@ def grouped_chart(query, sql, rows, profile):
         return unit + f"{n:,.10f}".rstrip("0").rstrip(".")
 
     if temporal:
-        summary = f"{label.capitalize()} went from {display(numbers[0])} in {labels[0]} to {display(numbers[-1])} in {labels[-1]}."
+        prep = "on" if len(labels[0]) == 10 and labels[0][4] == "-" else "in"
+        summary = f"{label.capitalize()} went from {display(numbers[0])} {prep} {labels[0]} to {display(numbers[-1])} {prep} {labels[-1]}."
         if winners != [labels[-1]] or re.search(r"\b(busiest|peak|highest|maximum)\b", query, re.I):
-            summary += f" The peak was {display(peak)} in {', '.join(winners)}."
+            summary += f" The peak was {display(peak)} {prep} {', '.join(winners)}."
     else:
         combined = sum(numbers)
         if len(winners) == 1:
@@ -143,6 +144,7 @@ def grouped_chart(query, sql, rows, profile):
         else:
             summary = f"{', '.join(winners)} tied for the highest {label} at {display(peak)} each."
     return PipelineOutput(
+        followups=["How much did it change?"] if temporal else [],
         answer=summary, summary=summary, visuals=[graph], insights=[], recommendations=[],
         root_causes=[], news_context=[], anomalies=[], confidence=0.9,
         thinking=["Grouped uploaded rows in SQL", "Checked chart labels and values against the grouped result"],
@@ -158,6 +160,83 @@ def chart_change(query):
         " ".join(query.lower().split()),
     )
     return (match[1] or match[2]) if match else None
+
+
+_PERIOD = r"(?:\d{4}(?:-\d{2}(?:-\d{2})?)?|[a-z]{3,9} \d{1,2}(?:,? \d{4})?)"
+
+
+def change_periods(query):
+    """Match a change in the displayed series only, never an added filter or measure."""
+    match = re.fullmatch(
+        rf"(?:how much did (?:it|that|this) change|what (?:is|was) the (?:absolute )?change|"
+        rf"what (?:is|was) the (?:percentage|percent) change|how did it change)"
+        rf"(?: (?:from|between) ({_PERIOD}) (?:to|and) ({_PERIOD}))?[?.!]?",
+        " ".join(query.lower().split()),
+    )
+    return match.groups() if match else None
+
+
+def _period_index(period, labels):
+    if period in labels:
+        return labels.index(period)
+    # A month and day without a year must identify exactly one displayed observation.
+    matches = []
+    for index, label in enumerate(labels):
+        if len(label) != 10:
+            continue
+        try:
+            day = datetime.fromisoformat(label)
+        except ValueError:
+            return None
+        forms = {f"{day.strftime(fmt).lower()} {day.day}" for fmt in ("%b", "%B")}
+        if period.replace(",", "") in forms | {f"{form} {day.year}" for form in forms}:
+            matches.append(index)
+    return matches[0] if len(matches) == 1 else None
+
+
+def series_change(payload, periods, percent=False):
+    """Calculate from unrounded values in the last verified chart or table."""
+    output = change_chart(payload, "line")
+    if not output:
+        return None
+    visual = output.visuals[0]
+    labels = visual.props["labels"]
+    if len(set(labels)) != len(labels) or len(set(map(len, labels))) != 1:
+        return None
+    start, end = periods
+    i = _period_index(start, labels) if start else 0
+    j = _period_index(end, labels) if end else len(labels) - 1
+    if i is None or j is None or i >= j:
+        return None
+    series = visual.props["datasets"][0]
+    first, last = (Decimal(str(series["values"][k])) for k in (i, j))
+    difference = last - first
+    public = visual.provenance["intent"] == "public_series"
+    if public and len(output.web_sources) != 1:
+        return None
+    unit = visual.provenance.get("units") or visual.props.get("currency") or ""
+    subject = visual.title.partition(" by ")[0] if public else series["name"].removesuffix(" (SUM)")
+    if public and " · " in subject:
+        place, measure = subject.split(" · ", 1)
+        subject = f"{measure} in {place}"
+    if percent:
+        if first <= 0:
+            return None
+        difference = difference / first * 100
+        unit = "%"
+    amount = f"{abs(difference):,.2f}".rstrip("0").rstrip(".")
+    if difference and amount == "0":
+        amount = "less than 0.01"
+    suffix = (" " if unit and unit != "%" else "") + unit
+    direction = "increased" if difference > 0 else "decreased"
+    change = f"{direction} by {amount}{suffix}" if difference else "was unchanged"
+    output.summary = f"{subject} {change} from {labels[i]} to {labels[j]}."
+    output.answer = output.summary + (" [1]" if public else "")
+    # Keep the user's selected view, even when the input was a table.
+    output.visuals = PipelineOutput.model_validate(payload).visuals
+    output.thinking = ["Calculated the change from the two original observations"]
+    output.followups = []
+    return output
 
 
 def change_chart(payload, shape):
@@ -211,7 +290,7 @@ def change_chart(payload, shape):
         visual.provenance = provenance
         output.query_log_id = None
         output.thinking = ["Reused the previous observations and sources in this conversation"]
-        output.followups = []
+        output.followups = ["How much did it change?"] if temporal else []
         if shape == "pie":
             largest = values.index(max(values))
             output.answer = output.summary = f"{labels[largest]} accounts for {max(values) / sum(values):.1%} of the displayed total."

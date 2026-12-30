@@ -1317,3 +1317,53 @@ def test_chart_change_rejects_new_filters_and_unsuitable_axes():
     assert change_chart(series.model_dump(), "pie") is None
     series.visuals[0].props["labels"] = ["East", "West"]
     assert change_chart(series.model_dump(), "line") is None
+
+
+def test_public_change_uses_raw_data_after_chart_switches(client, seed, monkeypatch):
+    from app.services.public_series import _bank_result
+
+    async def series(query):
+        assert "life expectancy" in query
+        rows = [
+            {"date": str(year), "countryiso3code": "FRA", "country": {"value": "France"},
+             "indicator": {"id": "SP.DYN.LE00.IN"}, "value": value}
+            for year, value in [(2017, 82.5756097560976), (2018, 82.6756097560976),
+                                (2019, 82.8268292682927), (2020, 82.1756097561), (2021, 82.3243902439024)]
+        ]
+        return _bank_result([{}, rows], ("FRA", "life expectancy", 2017, 2021),
+                            "https://api.worldbank.org/", "line")
+
+    monkeypatch.setattr("app.routes.chat.public_series", series)
+
+    def ask(q):
+        response = client.post("/chat", json={"thread_id": "life", "source_scope": "live_web", "query": q})
+        assert response.status_code == 200
+        return response.json()
+
+    original = ask("Show France life expectancy from 2017 to 2021 using the World Bank")
+    assert "82.58 years" in original["answer"] and "82.32 years" in original["answer"]
+    table = ask("Show that as a table")
+    changed = ask(original["followups"][0])
+    assert "decreased by 0.25 years" in changed["answer"] and "[1]" in changed["answer"]
+    assert changed["web_sources"] == original["web_sources"]
+    assert changed["visuals"] == table["visuals"]
+    assert not changed["followups"]
+    bar = ask("Show it as a bar chart")
+    assert bar["visuals"][0]["props"]["datasets"] == original["visuals"][0]["props"]["datasets"]
+    subperiod = ask("What was the percentage change between 2019 and 2020?")
+    assert "decreased by 0.79%" in subperiod["answer"]
+
+
+def test_change_ignores_new_filters_and_ambiguous_dates():
+    from app.services.grouped_chart import change_periods, series_change
+    from app.services.public_series import _series
+
+    assert change_periods("How much did it change in the East region?") is None
+    assert change_periods("How much did it change from 2020 to 2021 for Canada?") is None
+    payload = _series("Count", "Count by day", "Count", "people",
+                      {"2024-03-01": 10, "2025-03-01": 100, "2025-03-12": 90},
+                      "line", "Example", "https://example.org").model_dump()
+    assert series_change(payload, ("march 1", "march 12")) is None
+    assert series_change(payload, ("2023", "2024")) is None
+    response = series_change(payload, ("march 1, 2025", "march 12"))
+    assert "decreased by 10 people" in response.answer

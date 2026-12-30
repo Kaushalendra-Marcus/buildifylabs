@@ -78,8 +78,13 @@ def _bank_result(payload, request, url, kind):
         return None
     values = {str(y): rows[y] for y in range(start, end + 1)}
     name = payload[1][0]["country"]["value"]
-    answer = f"{name} recorded {rows[start]:,} {unit} in {start} and {rows[end]:,} {unit} in {end}."
-    return _series(answer, f"{name} · {label} by year", label, unit, values, kind, "World Bank", url)
+    def display(year):
+        return f"{rows[year]:,.2f}".rstrip("0").rstrip(".")
+
+    answer = f"{label} in {name} was {display(start)} {unit} in {start} and {display(end)} {unit} in {end}."
+    result = _series(answer, f"{name} · {label} by year", label, unit, values, kind, "World Bank", url)
+    result.followups = [f"How much did it change from {start} to {end}?"]
+    return result
 
 
 def _planet_request(query):

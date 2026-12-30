@@ -83,7 +83,7 @@ export function VisualCard({ visual, presentation = false, allowCharts = true }:
         );
       }
       if (!presentation) {
-        return <CategoryViews grouped={visual.provenance?.intent === "grouped_total"} graph={visual.props as GraphProps} title={visual.title} />;
+        return <CategoryViews publicSeries={visual.provenance?.intent === 'public_series'} grouped={visual.provenance?.intent === "grouped_total"} graph={visual.props as GraphProps} title={visual.title} />;
       }
       return (
         <GraphCard
@@ -93,11 +93,11 @@ export function VisualCard({ visual, presentation = false, allowCharts = true }:
         />
       );
     case 'table':
-      if (presentation || !allowCharts) return <BusinessSummaryTable props={visual.props as TableProps} />;
+      if (presentation || !allowCharts) return <BusinessSummaryTable publicSeries={visual.provenance?.intent === 'public_series'} props={visual.props as TableProps} />;
       if (visual.provenance?.intent === 'annual_revenue') {
         return <AnnualViews table={visual.props as TableProps} title={visual.title} />;
       }
-      return <TableViews table={visual.props as TableProps} title={visual.title} />;
+      return <TableViews publicSeries={visual.provenance?.intent === 'public_series'} table={visual.props as TableProps} title={visual.title} />;
     case 'comparison':
       return <ComparisonCard props={visual.props as ComparisonProps} />;
     case 'insight':

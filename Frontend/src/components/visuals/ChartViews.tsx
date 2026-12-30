@@ -2,7 +2,7 @@ import { tableSeries } from './table-series';
 import { useState } from 'react';
 import { ChartColumn, ChartLine, ChartPie, Table2 } from 'lucide-react';
 import type { GraphProps, TableProps } from '../../lib/schemas/visuals';
-import { currencyPrefix } from './visual-meta';
+import { currencyPrefix, seriesDisplay } from './visual-meta';
 import { GraphCard } from './GraphCard';
 import { BusinessSummaryTable } from './BusinessSummaryTable';
 
@@ -83,8 +83,8 @@ export function AnnualViews({ table, title }: { table: TableProps; title: string
   );
 }
 
-export function CategoryViews({ graph, title, grouped }: {
-  graph: GraphProps; title: string; grouped: boolean;
+export function CategoryViews({ graph, title, grouped, publicSeries }: {
+  graph: GraphProps; title: string; grouped: boolean; publicSeries?: boolean;
 }) {
   const [override, select] = useState<View | null>(null);
   const { labels, datasets, chart_type } = graph;
@@ -109,11 +109,11 @@ export function CategoryViews({ graph, title, grouped }: {
     <>
       <ViewPicker views={views} selected={view} onChange={select} />
       {view === 'table' ? (
-        <BusinessSummaryTable props={{
+        <BusinessSummaryTable publicSeries={publicSeries} props={{
           columns: [title.split(' by ')[1] || (trend ? 'Period' : 'Group'), series.name.replace(/\s*\(SUM\)$/i, '')],
           values: labels.map((label, i) => {
             const value = series.values[i];
-            return [label, value == null ? '—' : prefix + value.toLocaleString('en-US', {maximumFractionDigits: 10})];
+            return [label, value == null ? '—' : publicSeries && !prefix ? value : prefix + value.toLocaleString('en-US', {maximumFractionDigits: 10})];
           }),
         }} />
       ) : <GraphCard props={{ ...graph, chart_type: view }} title={title} />}
@@ -122,12 +122,12 @@ export function CategoryViews({ graph, title, grouped }: {
   );
 }
 
-export function TableViews({ table, title }: { table: TableProps; title: string }) {
+export function TableViews({ table, title, publicSeries }: { table: TableProps; title: string; publicSeries?: boolean }) {
   const [view, select] = useState<View>('table');
   const [index, setIndex] = useState(0);
   const measures = tableSeries(table);
   const series = measures[index] ?? measures[0];
-  if (!series) return <BusinessSummaryTable props={table} />;
+  if (!series) return <BusinessSummaryTable publicSeries={publicSeries} props={table} />;
   const { temporal, pie, labels, name, values, unit } = series;
   const views: View[] = ['table', 'bar'];
   if (temporal) views.push('line');
@@ -137,7 +137,7 @@ export function TableViews({ table, title }: { table: TableProps; title: string 
   return (
     <>
       <ViewPicker views={views} selected={active} onChange={select} />
-      {active === 'table' ? <BusinessSummaryTable props={table} /> : (
+      {active === 'table' ? <BusinessSummaryTable publicSeries={publicSeries} props={table} /> : (
         <>
           <div className="measure-selector">
             {measures.length === 1 ? name : (
@@ -150,7 +150,7 @@ export function TableViews({ table, title }: { table: TableProps; title: string 
             <ol className="measure-bars" aria-label={name}>
               {labels.map((label, i) => (
                 <li key={label}>
-                  <span>{label}</span><strong>{series.text[i] || '—'}</strong>
+                  <span>{label}</span><strong>{publicSeries && values[i] != null ? seriesDisplay(values[i]) : series.text[i] || '—'}</strong>
                   {values[i] !== null && <div><i style={{ width: (maximum ? 100 * values[i] / maximum : 0) + '%' }} /></div>}
                 </li>
               ))}

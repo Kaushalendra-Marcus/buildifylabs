@@ -125,3 +125,17 @@ def test_filing_search_prefers_regulator_over_mirror():
     candidates.append({'title': 'EX-99.1 Results', 'url': 'https://sec.gov/Archives/edgar/exhibit', 'score': 1})
     _, sources = rank_snippet_pairs(texts, candidates, '2023 annual report net sales')
     assert sources[0]['url'] == urls[1]
+
+
+def test_annual_reports_search_edgar_and_general_sources(monkeypatch):
+    cache._reset_cache_state()
+    monkeypatch.setattr(search, "rewrite_search_queries", AsyncMock(return_value={
+        "queries": ["annual total revenue fiscal 2023"], "entities": [],
+    }))
+    snippets = AsyncMock(return_value=[("Report", "https://example.org/report", "Tavily")])
+    monkeypatch.setattr(search, "_snippets_for_query", snippets)
+    asyncio.run(search.search_web("What was total revenue in the 2023 annual report?",
+                                  planned_tools=["snippets"]))
+    assert [call.args[1] for call in snippets.call_args_list] == [
+        "site:sec.gov annual total revenue fiscal 2023", "annual total revenue fiscal 2023",
+    ]

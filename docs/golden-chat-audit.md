@@ -78,3 +78,28 @@ The production API returned eight answers with in-range citation markers. Two po
 ### Local fixes pending deployment
 
 An additional three-message CSV test switched regional sales from bars to a table and then to a pie chart. Each format change returned three cards, and the table changed row order. Local regression tests now require one visual with the same SQL and ordered values. The browser component test covers returning from chronological bars to a line. Citation tests cover duplicate page URLs and prioritizing an SEC filing over a mirror or exhibit. Rerun these checks after release.
+
+## Production verification for 817f6c1
+
+GitHub marked the production deployment successful. Vercel served the chat page and the backend health check reported version 1.2.0. The health endpoint does not expose a commit hash, so the backend check relied on observed behavior.
+
+All 14 golden CSV cases passed through the deployed streaming endpoint. Median response time was 2.05 seconds. The extra regional sales sequence returned one visual per turn and preserved ordering from bar to table to pie. The daily revenue change was correct but produced two cards. The test upload was deleted. The isolated QA account and its query history remain.
+
+### Live web checks
+
+Nine of ten requests returned correct answers with valid citation numbers. One asked for unnecessary clarification. Citation accessibility was checked separately.
+
+| Requests | Production result |
+| --- | --- |
+| Japan life expectancy, 2017–2021 → France → table → bar | All four passed. Ten values matched the World Bank series for [Japan](https://api.worldbank.org/v2/country/JPN/indicator/SP.DYN.LE00.IN?format=json&per_page=100) and [France](https://api.worldbank.org/v2/country/FRA/indicator/SP.DYN.LE00.IN?format=json&per_page=100). A separate browser check switched France from bar to line to table and opened the correct citation. |
+| How much did it change from 2017 to 2021? | Asked for the metric and entity already present in the France series. |
+| Compare three planetary diameters → closest to Mars | Both passed. The three values and Mercury’s 1,900.2 km difference matched [JPL](https://ssd.jpl.nasa.gov/planets/phys_par.html). |
+| Voyager 1 entering interstellar space | The date matched [NASA](https://voyager.gsfc.nasa.gov/mission.html). |
+| Alphabet FY2023 revenue | The rounded amount matched the [SEC filing](https://www.sec.gov/Archives/edgar/data/1652044/000165204424000022/R41.htm). The cited mirror returned HTTP 403 on a separate request. |
+| Sydney Opera House opening | The date and opening dignitary matched the [venue’s history](https://www.sydneyoperahouse.com/our-story/50-years-extraordinary-moments). |
+
+### Local verification pending deployment
+
+The patched app reused the displayed France series and original citation, reporting a decrease of 0.25 years. Public series values retain their underlying precision while the UI rounds long decimals. Annual filing searches now include a parallel SEC lookup unless the user specified another publisher. Nine web checks passed immediately. The Alphabet lookup timed out on the first run and cited the SEC directly on retry.
+
+All 14 CSV cases, 905 backend tests and 247 frontend tests passed locally. Frontend lint and production build passed. The frontend suite ran with one worker after timeouts during concurrent verification.

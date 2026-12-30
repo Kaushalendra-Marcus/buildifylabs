@@ -68,7 +68,7 @@ from app.services.llm.groq_service import generate_response
 from app.services.web_search import search_web
 from app.services.public_series import public_series, series_followup
 from app.services.us_valuation import valuation_answer, valuation_count
-from app.services.grouped_chart import category_sql, grouped_chart, preserve_trend, chart_change, change_chart
+from app.services.grouped_chart import category_sql, grouped_chart, preserve_trend, chart_change, change_chart, change_periods, series_change
 from app.services.data.simple_aggregate import plan_aggregate
 from app.services.provider_revenue import board_providers, resolve_request
 from app.config import get_settings
@@ -506,11 +506,13 @@ async def _answer_request(
         )
         return await _log_and_return(db, user_id, request.query, output, time.monotonic() - started)
 
-    new_shape = chart_change(request.query) if thread_id and not request.file_ids else None
+    can_reuse = thread_id and not request.file_ids and not request.company_name
+    new_shape = chart_change(request.query) if can_reuse else None
+    periods = change_periods(request.query) if can_reuse and not new_shape else None
     prior_clarification, prior_data, prior_research_state, prior_query = (
         await _load_prior_context(
             db, user_id, thread_id,
-            chart_scope=request.source_scope if new_shape else None,
+            chart_scope=request.source_scope if new_shape or periods else None,
             web_reference=request.source_scope == "live_web" and bool(_WEB_REFERENCE.search(request.query)),
         )
     )
@@ -602,8 +604,9 @@ async def _answer_request(
             )
 
     prior_payload = (prior_research_state or {}).pop("_chart_payload", None)
-    if new_shape and effective_scope == request.source_scope and not prior_clarification:
-        redisplay = change_chart(prior_payload, new_shape)
+    if (new_shape or periods) and effective_scope == request.source_scope and not prior_clarification:
+        redisplay = (series_change(prior_payload, periods, "percent" in request.query.lower())
+                     if periods else change_chart(prior_payload, new_shape))
         if redisplay:
             await emit("evidence")
             return await _log_and_return(db, user_id, request.query, redisplay, time.monotonic() - started)

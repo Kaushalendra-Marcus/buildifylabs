@@ -439,3 +439,16 @@ it('lets a chronological bar follow-up switch back to a line without another que
   expect(screen.getByRole('table')).toHaveTextContent('207,455,459')
   expect(screen.queryByRole('button', {name:'Pie'})).toBeNull()
 })
+
+it('keeps original World Bank values available while displaying readable decimals', async () => {
+  const user = userEvent.setup()
+  const original = 82.5756097560976
+  const props = {chart_type: 'line' as const, labels:['2017','2018'],
+    datasets:[{name:'Life expectancy',values:[original,82.6756097561]}]}
+  render(<VisualCard visual={{title:'France by year', visual_type:'graph',
+    provenance:{intent:'public_series'},props}}/>)
+  await user.click(screen.getByRole('button',{name:'Table'}))
+  expect(screen.getByText('82.58')).toHaveAttribute('title',String(original))
+  expect(screen.getByText('82.68')).toBeVisible()
+  expect(props.datasets[0].values[0]).toBe(original)
+})

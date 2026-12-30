@@ -2085,6 +2085,10 @@ async def search_web(
         evidence_class = "news" if news_only else "intraday"
     if isinstance(query, str) and not (period or ranking or boards):
         domains = requested_domains(query)
+        if not domains and re.search(r"\b(?:10-[kq]|annual report|quarterly report|sec filing)\b", query, re.I):
+            # Include the regulator alongside general results, which still
+            # cover non-US issuers and publishers outside EDGAR.
+            domains = ["sec.gov"]
         if domains:
             # Preserve explicit publisher constraints even when the rewriter drops them.
             terms = re.sub(r"\bsite:\S+", "", search_queries[0], flags=re.I) if search_queries else query
