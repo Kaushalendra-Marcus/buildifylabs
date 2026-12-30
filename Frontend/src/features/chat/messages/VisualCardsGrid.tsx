@@ -16,10 +16,33 @@ import { Citation } from '../../../components/Citation';
 import { Play, Code2, BrainCircuit, ChartNoAxesColumn } from 'lucide-react';
 import type { VisualOutput } from '../../../types/chat';
 import { VisualCard } from '../../../components/visuals/VisualCard';
-import { visualSubtitle } from '../../../components/visuals/visual-meta';
+import type { GraphProps } from '../../../lib/schemas/visuals';
+import { formatCompactNumber } from '../../../lib/format';
+import { currencyPrefix, seriesDisplay, visualSubtitle } from '../../../components/visuals/visual-meta';
 import { PresentationDeck } from './PresentationDeck';
 
 const WIDE_VISUAL_TYPES = new Set(['graph', 'table', 'comparison']);
+
+// A standalone chart can supply its own headline, but only if there is
+// one unambiguous maximum and every category has a measurement.
+function chartHigh(visual: VisualOutput) {
+  if (visual.visual_type !== 'graph') return null;
+  const { chart_type, datasets, labels, currency } = visual.props as GraphProps;
+  if (chart_type === 'pie' || datasets.length !== 1 || labels.length < 2) return null;
+  const { values } = datasets[0];
+  if (values.length !== labels.length || !values.every((v): v is number => v !== null && Number.isFinite(v))) return null;
+  const high = values.reduce((a, b) => Math.max(a, b));
+  const index = values.indexOf(high);
+  if (index !== values.lastIndexOf(high) || !labels[index]?.trim()) return null;
+  const prefix = currencyPrefix(currency);
+  return (
+    <div className="chart-high">
+      <span>Highest value</span>
+      <strong title={prefix + high}>{prefix}{Math.abs(high) < 1 ? seriesDisplay(high) : formatCompactNumber(high)}</strong>
+      <span>{labels[index]}</span>
+    </div>
+  );
+}
 
 export function VisualCardsGrid({ visuals, allowCharts = true }: { visuals: VisualOutput[]; allowCharts?: boolean }) {
   const [presenting, setPresenting] = useState(false);
@@ -63,7 +86,10 @@ export function VisualCardsGrid({ visuals, allowCharts = true }: { visuals: Visu
               : visual.title === 'Reasoning'
                 ? BrainCircuit
                 : ChartNoAxesColumn;
-          const subtitle = visualSubtitle(visual);
+          const high = !ranked && visuals.length === 1 && allowCharts ? chartHigh(visual) : null;
+          const subtitle = high && !visual.subtitle && (visual.props as GraphProps).chart_type === 'bar'
+            ? null : visualSubtitle(visual);
+          const card = <VisualCard visual={visual} allowCharts={allowCharts} />;
           return (
             <figure
               key={`${visual.visual_type}-${index}`}
@@ -89,7 +115,12 @@ export function VisualCardsGrid({ visuals, allowCharts = true }: { visuals: Visu
                   <p className="visual-cards-grid__subtitle">{subtitle}</p>
                 )}
               </figcaption>
-              <VisualCard visual={visual} allowCharts={allowCharts} />
+              {high ? (
+                <div className="chart-summary">
+                  {high}
+                  <div className="chart-summary__plot">{card}</div>
+                </div>
+              ) : card}
             </figure>
           );
         })}

@@ -12,7 +12,7 @@ import { WEB_STARTERS } from '../scope-store';
  * (`hasData`), which the stream uses to route a no-data question through the
  * no-data messaging (07 edge case 2) instead of a generic empty.
  */
-import { FileUp, Sparkles, ChartNoAxesCombined, Columns2, Users } from 'lucide-react';
+import { FileUp, Sparkles, ChartNoAxesCombined, Columns2, Users, Building2, Telescope, ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { listFiles } from '../../../api/files';
 import { useAuth } from '../../../hooks/useAuth';
@@ -27,7 +27,8 @@ const STARTER_QUESTIONS = [
   'Which customers are driving the most growth?',
 ] as const;
 
-const STARTER_ICONS = [ChartNoAxesCombined, Columns2, Users];
+const WEB_ICONS = [Building2, ChartNoAxesCombined, Telescope];
+const STARTER_ICONS = [ChartNoAxesCombined, Columns2, Users, Building2, Telescope, ArrowUpRight];
 
 function fillComposer(question: string) {
   window.dispatchEvent(
@@ -71,14 +72,14 @@ export function EmptyThread() {
 
   const questionInvite = (
     <div className="empty-thread">
-      <svg className="empty-thread__wave" viewBox="0 0 276 68" aria-hidden="true">
-        {Array.from({ length: 55 }, (_, i) => {
-          const x = i - 27;
-          const height = 2 + 29 * Math.exp(-x*x / 225) * (0.5 + 0.5 * Math.cos(x * 0.55));
-          const mid = 34 + 6 * Math.sin(x * 0.35);
-          return <line key={i} x1={3 + i*5} x2={3 + i*5} y1={mid-height} y2={mid+height}
-            opacity={1 - Math.abs(x)/30} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />;
-        })}
+      <svg className="empty-thread__trend" viewBox="0 0 128 64" aria-hidden="true">
+        {[8, 14, 23, 18, 28, 40, 33, 45, 53].map((height, i) => (
+          <rect key={i} x={5 + i * 14} y={61 - height} width="7" height={height}
+            rx="3.5" fill="currentColor" opacity={0.15 + i * 0.08} />
+        ))}
+        <path d="M4 42 Q18 41 30 29 T54 24 T78 14 T102 9 L116 4"
+          fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="116" cy="4" r="4" fill="var(--chart-pie-4)" />
       </svg>
       <span className="empty-thread__icon">
         <Sparkles size={26} aria-hidden="true" />
@@ -93,7 +94,7 @@ export function EmptyThread() {
         <p className="empty-thread__starters-label">Try asking</p>
         <div className="empty-thread__starters-row">
           {(isGuest ? WEB_STARTERS : STARTER_QUESTIONS).map((question, i) => {
-            const Icon = STARTER_ICONS[i];
+            const Icon = (isGuest ? WEB_ICONS : STARTER_ICONS)[i];
             return (
               <button
                 key={question}
@@ -102,7 +103,8 @@ export function EmptyThread() {
                 onClick={() => fillComposer(question)}
               >
                 <Icon className="empty-thread__starter-icon" size={17} aria-hidden="true" />
-                {question}
+                <span>{question}</span>
+                <ArrowUpRight className="empty-thread__arrow" size={16} aria-hidden="true" />
               </button>
             );
           })}

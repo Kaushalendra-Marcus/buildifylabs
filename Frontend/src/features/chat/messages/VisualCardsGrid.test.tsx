@@ -86,3 +86,20 @@ it('switches annual comparisons without changing the units or inventing growth',
   expect(screen.queryByText(/% vs/)).not.toBeInTheDocument();
   expect(screen.getByText('View trend across all years')).toBeInTheDocument();
 });
+
+it('shows a single measured high with its unit and label only for complete, unambiguous charts', () => {
+  const chart = (values: (number | null)[]): VisualOutput => ({
+    visual_type: 'graph', title: 'Sales',
+    props: { chart_type: 'bar', labels: ['North', 'South', 'West'], currency: 'USD', datasets: [{ name: 'Sales', values }] },
+  });
+  const { rerender } = render(<VisualCardsGrid visuals={[chart([5, 12, 8])]} />);
+  const high = screen.getByText('Highest value').parentElement!;
+  expect(high).toHaveTextContent('$12');
+  expect(high).toHaveTextContent('South');
+  for (const values of [[5, 12, 12], [null, 12, 8]]) {
+    rerender(<VisualCardsGrid visuals={[chart(values)]} />);
+    expect(screen.queryByText('Highest value')).toBeNull();
+  }
+  rerender(<VisualCardsGrid visuals={[visuals[0], chart([5, 12, 8])]} />);
+  expect(screen.queryByText('Highest value')).toBeNull();
+});

@@ -1,0 +1,124 @@
+/* The landing examples use one report, with figures and detail rows inside.
+   The available width depends on both sidebars, not just the viewport. */
+:root:has(.chat-workspace) .message--assistant-answer:has(.visual-deck) {
+  --panel: color-mix(in srgb, var(--text-primary) 4%, var(--surface-card));
+  container: report / inline-size;
+  border-radius: 24px;
+  padding: clamp(16px, 2vw, 30px);
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  box-shadow: none;
+  gap: 18px;
+
+  .message__answer-prose {
+    font-size: clamp(15px, 2.3cqi, 17px);
+    line-height: 1.62;
+    letter-spacing: -0.012em;
+  }
+  .visual-cards-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); }
+  .visual-cards-grid__card {
+    border-radius: 18px;
+    border: 1px solid var(--border-subtle);
+    background: var(--panel);
+    box-shadow: none;
+    padding: 18px;
+    gap: 12px;
+    overflow-wrap: anywhere;
+  }
+  .visual-cards-grid__card:only-child:is([data-visual-type='graph'], [data-visual-type='table'], [data-visual-type='comparison']) {
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .visual-deck:has(.visual-cards-grid__card:only-child) .visual-deck__toolbar { inset: 0 0 auto auto; }
+  .visual-cards-grid__card:only-child .visual-cards-grid__caption {
+    justify-content: center;
+    min-height: 34px;
+    padding-right: 100px;
+  }
+  .visual-cards-grid__title { font-size: 17px; font-weight: 600; }
+  .visual-cards-grid__subtitle { font-size: 13px; color: var(--text-secondary); }
+  .visual-deck__present, .chart-views button {
+    border-radius: 9px;
+    font-size: 13px;
+    min-height: 34px;
+    padding: 7px 10px;
+  }
+  .chart-views { gap: 4px; }
+  .chart-views button { border: 0; }
+  .chart-views button[aria-pressed='true'] { color: var(--accent); background: var(--selected); }
+  .chart-summary { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .chart-summary__plot { display: flex; flex-direction: column; min-width: 0; gap: 12px; }
+  .chart-high, .versus-stat, .visual-graph:not(.visual-graph--presentation) {
+    background: var(--panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: 18px;
+    min-width: 0;
+    padding: 14px;
+  }
+  .chart-high {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 7px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    padding: 18px;
+  }
+  .chart-high strong, .visual-metric__value {
+    font: 500 clamp(26px, 5cqi, 40px)/1.1 'Outfit', var(--font-family);
+    letter-spacing: -0.04em;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-high span:last-child { color: var(--accent); font-weight: 600; }
+  .chart-summary:has(.visual-graph--donut, .visual-table-wrap) .chart-high { display: none; }
+  .visual-graph { --accent: var(--chart-pie-1); }
+  .visual-donut__legend { row-gap: 14px; margin: 12px; }
+  .visual-table-wrap {
+    border: 1px solid var(--border-default);
+    border-radius: 14px;
+    background: var(--surface-card);
+  }
+  .visual-table thead th {
+    background: var(--panel);
+    font: 500 11px/1.4 var(--font-family);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+  .visual-table :is(th, td) { padding: 11px 14px; }
+  .visual-table tbody td:first-child { font-weight: 500; color: var(--text-primary); }
+  .visual-table__count { margin: 0; padding: 8px 14px; border-top: 1px solid var(--border-subtle); }
+  .visual-table tbody td { font-size: 13px; }
+  .answer-evidence { padding-top: 14px; }
+  .followup-chips__chip { background: transparent; }
+
+  @container report (min-width: 640px) {
+    .chart-summary:has(.visual-graph:not(.visual-graph--donut)) {
+      grid-template-columns: minmax(160px, 25%) minmax(0, 1fr);
+      .chart-summary__plot { display: contents; }
+      .chart-views { grid-area: 1 / 1 / 2 / -1; }
+      .chart-views ~ .visual-graph { grid-area: 2 / 2; }
+    }
+    .visual-cards-grid:has(> [data-visual-type='metric']:first-child + [data-visual-type='graph']) {
+      grid-template-columns: minmax(180px, 26%) minmax(0, 1fr);
+    }
+    [data-visual-type='metric']:first-child + [data-visual-type='graph'] { grid-column: 2; }
+  }
+  @container report (max-width: 639px) {
+    .chart-high { display: grid; grid-template-columns: 1fr auto; padding: 12px 16px; gap: 3px 12px; }
+    .chart-high strong { grid-area: 1 / 2 / 3; align-self: center; }
+    .visual-graph:not(.visual-graph--presentation) { padding: 10px 4px; }
+    .visual-cards-grid__card:only-child .visual-cards-grid__caption { padding-right: 0; }
+    .visual-cards-grid__card:only-child .visual-cards-grid__title { padding-right: 94px; min-height: 34px; }
+  }
+}
+
+@media (max-width: 560px) {
+  :root:has(.chat-workspace) .message--assistant-answer:has(.visual-deck) {
+    padding: 14px 12px;
+    border-radius: 18px;
+    gap: 14px;
+  }
+}
