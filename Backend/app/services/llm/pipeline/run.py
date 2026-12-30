@@ -1264,6 +1264,25 @@ async def run_pipeline(
         except Exception as exc:
             logger.warning("Prose guards failed: %s", exc)
             fail_closed_after_guard_error(output, thinking, "prose_guards", exc)
+        # A failed visual must not leave an empty introduction or internal
+        # block names as the entire answer. Sources remain available.
+        if source_scope == "live_web" and not output.clarification and all(
+            v.title in {"Figures cited", "Recommended"} for v in output.visuals
+        ):
+            prose = output.answer.split("Excluded from this comparison")[0].strip()
+            if re.search(r"\b(Computed Statistics|Business Data) block\b", prose, re.I) or (
+                re.match(r"^(?:here (?:is|are)|below (?:is|are))\b", prose, re.I)
+                and re.search(r"\b(comparison|chart|table|graph)\b", prose, re.I)
+                and len(re.split(r"[.!?]\s+[A-Z]", prose)) == 1
+                and not re.search(r"[$%]|\[\d+\]|\n", prose)
+            ):
+                output.answer = output.summary = (
+                    "I couldn’t verify enough comparable values in the sources to show the requested result."
+                )
+                output.confidence = min(output.confidence, 0.3)
+                output.visuals = []
+                output.insights = []
+                output.followups = []
         # Forecast dead-end, final enforcement (specs/11 §5): no deterministic
         # projection means confidence 0, NO graph/comparison visual, and an
         # explicit missing-data sentence in the prose — the LLM must never be

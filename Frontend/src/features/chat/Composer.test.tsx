@@ -79,7 +79,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     render(<Composer />)
 
     expect(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByPlaceholderText('Ask a question'),
     ).toBeInTheDocument()
     const group = screen.getByRole('group', { name: 'Source scope' })
     expect(group).toBeInTheDocument()
@@ -92,7 +92,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     )
     expect(screen.getByRole('button', { name: 'Live web' })).toHaveAttribute(
       'title',
-      'Questions are answered using live web search and your uploaded data.',
+      'Answers from live web search.',
     )
     expect(screen.getByRole('button', { name: 'Both' })).toHaveAttribute(
       'title',
@@ -108,7 +108,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     render(<Composer />)
 
     await user.type(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByRole('textbox'),
       'Why did revenue drop last week?',
     )
     expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled()
@@ -143,7 +143,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     render(<Composer />)
 
     await user.type(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByRole('textbox'),
       'staged question?',
     )
     await user.click(screen.getByRole('button', { name: 'Send message' }))
@@ -167,7 +167,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     render(<Composer />)
 
     await user.type(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByRole('textbox'),
       'Hello{Enter}',
     )
     expect(sendQuery).toHaveBeenCalledWith(
@@ -184,6 +184,8 @@ describe('Composer (F5, specs/14 §5)', () => {
   it('the upload button is ABSENT for guest plans (nothing shown, not disabled)', () => {
     signedInAs('guest')
     render(<Composer />)
+    expect(screen.getByRole('button', {name:'Live web'})).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', {name:'Your data'})).toBeNull()
     expect(screen.queryByRole('button', { name: 'Upload files' })).not.toBeInTheDocument()
   })
 
@@ -237,7 +239,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     render(<Composer />)
 
     await user.type(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByRole('textbox'),
       'one more',
     )
     await user.click(screen.getByRole('button', { name: 'Send message' }))
@@ -255,7 +257,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     // for the next window (§5.4/§5.6). (The button itself is disabled again
     // only because the submitted draft was cleared.)
     expect(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByRole('textbox'),
     ).toBeEnabled()
   })
 
@@ -270,7 +272,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     render(<Composer />)
 
     await user.type(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByRole('textbox'),
       'still want to ask',
     )
     await user.click(screen.getByRole('button', { name: 'Send message' }))
@@ -283,7 +285,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     // The notice is a store notice the stream renders — nothing in the
     // composer itself blocks the input (it stays enabled).
     expect(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByRole('textbox'),
     ).toBeEnabled()
   })
 
@@ -294,7 +296,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     render(<Composer />)
 
     await user.type(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByRole('textbox'),
       'threaded question',
     )
     await user.click(screen.getByRole('button', { name: 'Send message' }))
@@ -315,7 +317,7 @@ describe('Composer (F5, specs/14 §5)', () => {
     render(<Composer />)
 
     await user.type(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByRole('textbox'),
       'first question',
     )
     await user.click(screen.getByRole('button', { name: 'Send message' }))
@@ -323,7 +325,7 @@ describe('Composer (F5, specs/14 §5)', () => {
 
     useDocFilterStore.getState().toggleFile('pdf-9')
     await user.type(
-      screen.getByPlaceholderText('Why did revenue drop last week?'),
+      screen.getByRole('textbox'),
       'second question',
     )
     await user.click(screen.getByRole('button', { name: 'Send message' }))

@@ -35,6 +35,9 @@ function initialNavOpen(): boolean {
 }
 
 interface ShellState {
+  mobileOpen: boolean;
+  toggleMobile: () => void;
+  closeMobile: () => void;
   navOpen: boolean;
   setNavOpen: (open: boolean) => void;
   toggleNav: () => void;
@@ -49,6 +52,10 @@ export function persistNavOpen(open: boolean): void {
 }
 
 export const useShellStore = create<ShellState>((set) => ({
+  // Mobile overlays never inherit or overwrite a desktop sidebar preference.
+  mobileOpen: false,
+  toggleMobile: () => set(state => ({ mobileOpen: !state.mobileOpen })),
+  closeMobile: () => set({ mobileOpen: false }),
   navOpen: initialNavOpen(),
   setNavOpen: (open) => {
     persistNavOpen(open);

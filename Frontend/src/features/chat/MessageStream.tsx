@@ -15,7 +15,7 @@ import { AssistantIdentity } from './messages/AssistantIdentity';
 import { AnswerProse } from './messages/AnswerProse';
 import { SystemNotice } from './messages/SystemNotice';
 import { ProcessRunning } from './messages/ProcessRunning';
-import { useScopeStore } from './scope-store';
+import { useAnswerScope } from './scope-store';
 import { EmptyThread } from './messages/EmptyThread';
 import './message-stream.css';
 
@@ -28,7 +28,7 @@ export function MessageStream() {
   const pending = useChatStore((state) => state.pending);
   const pendingStage = useChatStore((state) => state.pendingStage);
   const streamingText = useChatStore((state) => state.streamingText);
-  const scope = useScopeStore((state) => state.scope);
+  const scope = useAnswerScope();
 
   const last = messages.at(-1);
   const greetingPending = last?.role === 'user' && isGreeting(last.content);

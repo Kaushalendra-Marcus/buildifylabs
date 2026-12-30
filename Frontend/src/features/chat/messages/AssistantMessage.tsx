@@ -12,7 +12,7 @@ import type { AssistantChatMessage } from '../chat-store';
 import { classifyAssistantOutput } from '../chat-store';
 import { useChatStore } from '../chat-store';
 import { invalidSavedResult } from '../answer-quality';
-import { useScopeStore } from '../scope-store';
+import { useAnswerScope } from '../scope-store';
 import { AssistantIdentity } from './AssistantIdentity';
 import { FollowUpChips } from './FollowUpChips';
 import { SavedRevenue } from './SavedRevenue';
@@ -29,7 +29,7 @@ function hasInvalidComparison(output: AssistantChatMessage['output']) {
 
 export function AssistantMessage({ message, question }: { message: AssistantChatMessage; question?: string }) {
   const hasData = useChatStore((state) => state.hasData);
-  const scope = useScopeStore((state) => state.scope);
+  const scope = useAnswerScope();
   const kind = classifyAssistantOutput(message.output);
   if (kind === 'clarification') {
     return <ClarificationMessage output={message.output} />;

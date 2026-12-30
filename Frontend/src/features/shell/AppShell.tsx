@@ -28,18 +28,19 @@ const NAV = [
 export function AppShell() {
   const { user } = useAuth();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const navOpen = useShellStore((state) => state.navOpen);
-  const setNavOpen = useShellStore((state) => state.setNavOpen);
-  const toggleNav = useShellStore((state) => state.toggleNav);
+
   const location = useLocation();
   const isChatRoute = location.pathname.startsWith('/app/chat');
   // On phones the chat route hides the topbar + tab bar (single-header,
   // full-height chat); the sidebar becomes a left overlay drawer there.
   const isNarrow = useMediaQuery('(max-width: 767.98px)');
+  const navOpen = useShellStore(state => isNarrow ? state.mobileOpen : state.navOpen);
+  const toggleNav = useShellStore(state => isNarrow ? state.toggleMobile : state.toggleNav);
   const showNavDrawer = isChatRoute && isNarrow && navOpen;
-  const closeNav = () => {
-    if (isNarrow) setNavOpen(false);
-  };
+  const closeNav = useShellStore(state => state.closeMobile);
+  useEffect(() => {
+    if (!isNarrow || !isChatRoute) closeNav();
+  }, [isNarrow, isChatRoute, closeNav]);
 
   // Global quick switcher: Ctrl/⌘+K toggles from anywhere in the app.
   useEffect(() => {
@@ -150,7 +151,7 @@ export function AppShell() {
             type="button"
             className="app-shell__nav-backdrop"
             aria-label="Close navigation"
-            onClick={() => setNavOpen(false)}
+            onClick={closeNav}
           />
         )}
         {!navOpen && (

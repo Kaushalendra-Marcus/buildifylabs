@@ -43,17 +43,19 @@ function initialRailOpen(): boolean {
 export function ChatWorkspace() {
   const appearance = useEffectiveTheme();
   const isNarrow = useMediaQuery(NARROW_MAX_QUERY);
+  const navOpen = useShellStore(state => isNarrow ? state.mobileOpen : state.navOpen);
+  const toggleNav = useShellStore(state => isNarrow ? state.toggleMobile : state.toggleNav);
   // Rail defaults: open on desktop (>=768px), collapsed by default <768px
   // (specs/14 §3). Only the initial value follows the viewport — the toggle is
   // the user's after that, persisted so a refresh keeps their space choice.
   const [desktopRailOpen, setRailOpen] = useState<boolean>(initialRailOpen);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const railOpen = isNarrow ? drawerOpen : desktopRailOpen;
-  const navOpen = useShellStore((state) => state.navOpen);
-  const toggleNav = useShellStore((state) => state.toggleNav);
+
 
   const toggleRail = useCallback(() => {
     if (isNarrow) {
+      useShellStore.getState().closeMobile();
       setDrawerOpen(open => !open);
       return;
     }
@@ -108,7 +110,7 @@ export function ChatWorkspace() {
         railOpen={railOpen}
         onToggleRail={toggleRail}
         navOpen={navOpen}
-        onToggleNav={toggleNav}
+        onToggleNav={() => { closeRail(); toggleNav(); }}
       />
       <div className="chat-workspace__body">
         {isNarrow && railOpen && (

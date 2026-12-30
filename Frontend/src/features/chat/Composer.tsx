@@ -24,7 +24,7 @@ import { getErrorMessage } from '../../lib/errors';
 import { isQuotaError } from '../../lib/http';
 import type { SourceScope } from '../../types/chat';
 import { useChatStore, type PendingKind } from './chat-store';
-import { useScopeStore } from './scope-store';
+import { useAnswerScope, useScopeStore } from './scope-store';
 import { ScopePopover } from './ScopePopover';
 import { documentFilter } from './doc-filter-store';
 import { DocumentPicker } from './DocumentPicker';
@@ -52,7 +52,7 @@ export function Composer() {
   const SendIcon = dark ? ArrowUp : SendHorizontal;
   const isGuest = user?.plan === 'guest';
 
-  const scope = useScopeStore((state) => state.scope);
+  const scope = useAnswerScope();
   const setScope = useScopeStore((state) => state.setScope);
 
   const [draft, setDraft] = useState('');
@@ -184,7 +184,7 @@ export function Composer() {
             left, 5.5 quota chip right — the footer's status line. */}
         <div className="composer__top">
           <div className="composer__scope" role="group" aria-label="Source scope">
-            {SCOPE_SEGMENTS.map((segment) => {
+            {SCOPE_SEGMENTS.filter(item => !isGuest || item.value === 'live_web').map((segment) => {
               const Icon = SCOPE_ICON[segment.value];
               return (
                 <button
@@ -195,6 +195,7 @@ export function Composer() {
                   title={
                     segment.value === 'own_data'
                       ? 'Questions are answered from your uploaded data.'
+                      : segment.value === 'live_web' ? 'Answers from live web search.'
                       : 'Questions are answered using live web search and your uploaded data.'
                   }
                   onClick={() => setScope(segment.value)}
@@ -230,7 +231,7 @@ export function Composer() {
             className="composer__input"
             value={draft}
             rows={1}
-            placeholder="Why did revenue drop last week?"
+            placeholder={scope === 'live_web' ? 'Ask the web' : 'Ask a question'}
             aria-label="Ask about your data"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKeyDown}

@@ -1,3 +1,4 @@
+import { WEB_STARTERS } from '../scope-store';
 /**
  * EmptyThread (F6, specs/14 §6) — the states shown when the thread has no
  * messages yet:
@@ -83,15 +84,15 @@ export function EmptyThread() {
         <Sparkles size={26} aria-hidden="true" />
       </span>
       <p className="empty-thread__eyebrow">Buildify Intelligence</p>
-      <p className="empty-thread__title">Ask anything about your business data</p>
+      <p className="empty-thread__title">{isGuest ? 'Ask a question on the live web' : 'Ask anything about your business data'}</p>
       <p className="empty-thread__body">
-        Ask a question in plain English and get the right chart, the query
-        behind it, and possible factors — all traceable.
+        {isGuest ? 'Explore public data and check the sources behind each answer.' :
+          'Ask a question in plain English and see the results and the query behind them.'}
       </p>
       <div className="empty-thread__starters" aria-label="Example questions">
         <p className="empty-thread__starters-label">Try asking</p>
         <div className="empty-thread__starters-row">
-          {STARTER_QUESTIONS.map((question, i) => {
+          {(isGuest ? WEB_STARTERS : STARTER_QUESTIONS).map((question, i) => {
             const Icon = STARTER_ICONS[i];
             return (
               <button

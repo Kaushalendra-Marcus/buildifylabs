@@ -13,7 +13,7 @@ import { SendHorizontal } from 'lucide-react';
 import { sendQuery } from '../../../api/chat';
 import { useChatStore } from '../chat-store';
 import { useQuotaStore, WINDOW_MS } from '../quota-store';
-import { useScopeStore } from '../scope-store';
+import { useAnswerScope } from '../scope-store';
 import type { PipelineOutput } from '../../../types/chat';
 import { getErrorMessage } from '../../../lib/errors';
 import { isQuotaError } from '../../../lib/http';
@@ -31,7 +31,7 @@ export function ClarificationMessage({ output }: { output: PipelineOutput }) {
   const addAssistantMessage = useChatStore((state) => state.addAssistantMessage);
   const addSystemNotice = useChatStore((state) => state.addSystemNotice);
   const setPending = useChatStore((state) => state.setPending);
-  const scope = useScopeStore((state) => state.scope);
+  const scope = useAnswerScope();
   const [customReply, setCustomReply] = useState('');
   const customInputId = useId();
   // Multi-select: pills toggle (one or many), then Send submits the joined

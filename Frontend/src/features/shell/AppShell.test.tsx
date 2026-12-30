@@ -79,12 +79,15 @@ describe('AppShell mobile chat drawer', () => {
     renderShellAt('/app/chat');
     const user = userEvent.setup();
 
+    expect(screen.queryByRole('button', { name: 'Close navigation' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show navigation' }));
     expect(
       screen.getByRole('button', { name: 'Close navigation' }),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Close navigation' }));
-    expect(useShellStore.getState().navOpen).toBe(false);
+    expect(useShellStore.getState().navOpen).toBe(true);
+    expect(useShellStore.getState().mobileOpen).toBe(false);
     expect(
       screen.queryByRole('button', { name: 'Close navigation' }),
     ).not.toBeInTheDocument();

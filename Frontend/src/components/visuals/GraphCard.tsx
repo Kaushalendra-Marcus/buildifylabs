@@ -234,6 +234,12 @@ export function GraphCard({
     ? new Date(label + '-01T00:00:00Z').toLocaleDateString('en-US', {
         month: 'short', year: year ? 'numeric' : undefined, timeZone: 'UTC',
       }) : label;
+  // Recharts defaults to [0, auto], which flattens small changes in
+  // high-baseline series. Only lines can safely use a nonzero baseline.
+  const lineValues = chart_type === 'line'
+    ? visibleDatasets.filter(d => !hidden.includes(d.name)).flatMap(d => d.values.filter(n => n !== null))
+    : [];
+  const fitLine = lineValues.some(n => n !== lineValues[0]);
   const axes = (
     <>
       <CartesianGrid
@@ -252,12 +258,13 @@ export function GraphCard({
         axisLine={{ stroke: 'var(--border-default)' }}
       />
       <YAxis
+        domain={fitLine ? ['auto', 'auto'] : undefined}
         tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
         tickFormatter={(value: number) => prefix + formatCompactNumber(Number(value)) + suffix}
         tickMargin={8}
         tickLine={false}
         axisLine={false}
-        width={prefix ? 62 : 48}
+        width={prefix || suffix || fitLine ? 62 : 48}
       />
       {!companySources && visibleDatasets.length > 1 && <Legend
         iconType="circle"

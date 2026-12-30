@@ -11,7 +11,7 @@ import { documentFilter } from '../doc-filter-store';
 import { sendQuery } from '../../../api/chat';
 import { useChatStore } from '../chat-store';
 import { useQuotaStore, WINDOW_MS } from '../quota-store';
-import { useScopeStore } from '../scope-store';
+import { useAnswerScope } from '../scope-store';
 import { getErrorMessage } from '../../../lib/errors';
 import { isQuotaError } from '../../../lib/http';
 
@@ -27,7 +27,7 @@ export function FollowUpChips({ followups }: { followups: string[] }) {
   const addAssistantMessage = useChatStore((state) => state.addAssistantMessage);
   const addSystemNotice = useChatStore((state) => state.addSystemNotice);
   const setPending = useChatStore((state) => state.setPending);
-  const scope = useScopeStore((state) => state.scope);
+  const scope = useAnswerScope();
 
   if (followups.length === 0) return null;
 

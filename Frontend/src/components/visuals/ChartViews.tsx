@@ -89,14 +89,16 @@ export function CategoryViews({ graph, title, grouped }: {
   const [override, select] = useState<View | null>(null);
   const { labels, datasets, chart_type } = graph;
   const series = datasets[0];
-  const trend = grouped && chart_type === 'line';
+  const trend = chart_type === 'line' && (grouped || labels.every(l => /^\d{4}(-\d{2}){0,2}$/.test(l)));
   const additive = chart_type === 'pie' ||
     (chart_type === 'bar' && /\(SUM\)$/i.test(series?.name ?? ''));
-  if (datasets.length !== 1 || labels.length < 2 || (!trend && (!additive ||
-      series.values.some(v => v === null || v < 0) || !series.values.some(v => v && v > 0)))) {
+  const canShare = additive && series?.values.every(n => n !== null && n >= 0)
+    && series.values.some(n => n !== null && n > 0);
+  if (datasets.length !== 1 || labels.length < 2 || (!trend && chart_type !== 'bar' && !canShare)) {
     return <GraphCard props={graph} title={title} />;
   }
-  const views: View[] = trend ? ['line', 'bar', 'table'] : ['bar', 'pie', 'table'];
+  const views: View[] = trend ? ['line', 'bar', 'table']
+    : canShare ? ['bar', 'pie', 'table'] : ['bar', 'table'];
   const view = override && views.includes(override) ? override : chart_type;
   const prefix = currencyPrefix(graph.currency);
   return (
@@ -104,7 +106,7 @@ export function CategoryViews({ graph, title, grouped }: {
       <ViewPicker views={views} selected={view} onChange={select} />
       {view === 'table' ? (
         <BusinessSummaryTable props={{
-          columns: [title.split(' by ')[1] || 'Group', series.name.replace(/\s*\(SUM\)$/i, '')],
+          columns: [title.split(' by ')[1] || (trend ? 'Period' : 'Group'), series.name.replace(/\s*\(SUM\)$/i, '')],
           values: labels.map((label, i) => {
             const value = series.values[i];
             return [label, value == null ? '—' : prefix + value.toLocaleString('en-US', {maximumFractionDigits: 10})];

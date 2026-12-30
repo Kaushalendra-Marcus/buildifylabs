@@ -416,3 +416,12 @@ it('switches measures without reordering the ranked entities', async () => {
   expect(screen.getByRole('list',{name:'Beds'})).toHaveTextContent('West23East54')
   expect(screen.queryByRole('button',{name:'Pie'})).toBeNull()
 })
+
+it('allows an exact table but no pie for non-additive measurements', async () => {
+  const user = userEvent.setup()
+  render(<VisualCard visual={{title:'Diameter by planet',visual_type:'graph',
+    props:{chart_type:'bar',labels:['A','B'],datasets:[{name:'Diameter',values:[1.5,12.4]}]}}}/>)
+  expect(screen.queryByRole('button',{name:'Pie'})).toBeNull()
+  await user.click(screen.getByRole('button',{name:'Table'}))
+  expect(screen.getByRole('table')).toHaveTextContent('12.4')
+})

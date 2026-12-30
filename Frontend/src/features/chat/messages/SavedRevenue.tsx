@@ -1,5 +1,5 @@
 import { useChatStore, type AssistantChatMessage } from '../chat-store';
-import { useScopeStore } from '../scope-store';
+import { useAnswerScope } from '../scope-store';
 import { AssistantIdentity } from './AssistantIdentity';
 import { FollowUpChips } from './FollowUpChips';
 
@@ -12,7 +12,7 @@ const families = new Map([
 // message intact and let the reader explicitly run a fresh, scoped search.
 export function SavedRevenue({ message }: { message: AssistantChatMessage }) {
   const messages = useChatStore(state => state.messages);
-  const scope = useScopeStore(state => state.scope);
+  const scope = useAnswerScope();
   const history = messages.slice(0, messages.indexOf(message))
     .filter(m => m.conversationId === message.conversationId);
   const question = history.at(-1);

@@ -12,7 +12,7 @@ import { listFiles } from '../../api/files';
 import type { FileResponse } from '../../types/upload';
 import { useAuth } from '../../hooks/useAuth';
 import { useDocFilterStore } from './doc-filter-store';
-import { useScopeStore } from './scope-store';
+import { useAnswerScope } from './scope-store';
 import './document-picker.css';
 
 function isPickable(file: FileResponse): boolean {
@@ -21,7 +21,7 @@ function isPickable(file: FileResponse): boolean {
 
 export function DocumentPicker() {
   const { user } = useAuth();
-  const scope = useScopeStore((state) => state.scope);
+  const scope = useAnswerScope();
   const selectedFileIds = useDocFilterStore((state) => state.selectedFileIds);
   const toggleFile = useDocFilterStore((state) => state.toggleFile);
   const clearSelection = useDocFilterStore((state) => state.clearSelection);

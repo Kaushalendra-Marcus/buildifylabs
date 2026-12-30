@@ -1,3 +1,4 @@
+import { WEB_STARTERS } from '../chat/scope-store';
 /**
  * OverviewPage — the `/app` landing dashboard. Read-only over existing
  * state: chat-store (questions + recent answers), quota-store (quota left),
@@ -36,6 +37,7 @@ const ONBOARDED_KEY = 'bl-onboarded-v1';
 
 export function OverviewPage() {
   const { user } = useAuth();
+  const guest = user?.plan === 'guest';
   const navigate = useNavigate();
   const messages = useChatStore((s) => s.messages);
   const conversations = useChatStore((s) => s.conversations);
@@ -127,7 +129,7 @@ export function OverviewPage() {
 
   return (
     <div className="overview" role="main" aria-label="Overview dashboard">
-      {!onboarded && (
+      {!guest && !onboarded && (
         <section className="overview__welcome" aria-label="Welcome">
           <div>
             <p className="overview__welcome-title">Welcome to BuildifyLabs 👋</p>
@@ -150,13 +152,13 @@ export function OverviewPage() {
           <p className="overview__eyebrow">Overview</p>
           <h1 className="overview__title">Namaste, {displayName}.</h1>
           <p className="overview__sub">
-            {hasDatasets
+            {guest ? 'Search the live web as a guest. Sign in to analyze your own files.' : hasDatasets
               ? 'Your data is in. Ask a follow-up or pin your best chart to Reports.'
               : 'Upload your first CSV or spreadsheet, then ask your first question.'}
           </p>
         </div>
         <div className="overview__hero-actions">
-          {!hasDatasets ? (
+          {!guest && !hasDatasets ? (
             <Link to="/app/data" className="overview__primary">
               <Database size={16} aria-hidden="true" />
               Upload data
@@ -210,7 +212,7 @@ export function OverviewPage() {
         <section className="overview__panel" aria-label="Getting started">
           <h2 className="overview__panel-title">Getting started</h2>
           <ol className="overview__checklist">
-            <li data-done={hasDatasets ? 'true' : 'false'}>
+            {!guest && <li data-done={hasDatasets ? 'true' : 'false'}>
               <span aria-hidden="true">{hasDatasets ? '✓' : '1'}</span>
               Upload a CSV, PDF, or XLSX
               {!hasDatasets && (
@@ -218,9 +220,9 @@ export function OverviewPage() {
                   Go to Data <ArrowRight size={13} aria-hidden="true" />
                 </Link>
               )}
-            </li>
+            </li>}
             <li data-done={messages.length > 0 ? 'true' : 'false'}>
-              <span aria-hidden="true">{messages.length > 0 ? '✓' : '2'}</span>
+              <span aria-hidden="true">{messages.length > 0 ? '✓' : guest ? '1' : '2'}</span>
               Ask your first question
               {messages.length === 0 && (
                 <Link to="/app/chat" className="overview__inline-link">
@@ -229,7 +231,7 @@ export function OverviewPage() {
               )}
             </li>
             <li data-done={pinnedCount > 0 ? 'true' : 'false'}>
-              <span aria-hidden="true">{pinnedCount > 0 ? '✓' : '3'}</span>
+              <span aria-hidden="true">{pinnedCount > 0 ? '✓' : guest ? '2' : '3'}</span>
               Pin a chart to Reports
               {pinnedCount === 0 && messages.length > 0 && (
                 <span className="overview__hint">
@@ -244,7 +246,7 @@ export function OverviewPage() {
             Try one question
           </h3>
           <ul className="overview__quick-asks" aria-label="Starter questions">
-            {QUICK_ASKS.map((q) => (
+            {(guest ? WEB_STARTERS : QUICK_ASKS).map((q) => (
               <li key={q}>
                 <button
                   type="button"

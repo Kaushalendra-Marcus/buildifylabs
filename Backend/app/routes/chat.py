@@ -66,6 +66,7 @@ from app.services.data.stats import (
 )
 from app.services.llm.groq_service import generate_response
 from app.services.web_search import search_web
+from app.services.public_series import public_series
 from app.services.us_valuation import valuation_answer, valuation_count
 from app.services.grouped_chart import category_sql, grouped_chart, preserve_trend
 from app.services.provider_revenue import board_providers, resolve_request
@@ -142,9 +143,10 @@ def _web_followup(query: str, prior_query: str, state: Optional[Dict[str, Any]])
     # period or filter must go through planning instead.
     def terms(text):
         text = re.sub(r"\bcapitali[sz]ations?\b", "cap", text.lower())
-        return set(re.findall(r"\w+", re.sub(r"\bcaps\b", "cap", text))) - set(
+        text = re.sub(r"\b(revenue|cap|value)s\b", r"\1", text)
+        return set(re.findall(r"\w+", text)) - set(
             "show compare with to the these those their for and vs figures same them above "
-            "of by values please list side".split()
+            "of by value please list side".split()
         )
 
     requested = terms(task)
@@ -275,16 +277,26 @@ async def _load_prior_context(
         if not isinstance(prior_research_state, dict):
             prior_research_state = None
         if wanted:
-            # Web results have no SQL preview. Keep one structured table
+            # Web results have no SQL preview. Keep one structured result
             # for follow-ups instead of trying to parse the previous prose.
             if web_reference and prior_data is None and (prior_research_state or {}).get("scope_effective") == "live_web":
                 for visual in response.get("visuals") or []:
-                    if visual.get("visual_type") != "table" or visual.get("title") in {
+                    props = visual.get("props") or {}
+                    if visual.get("visual_type") == "graph":
+                        labels = props.get("labels") or []
+                        series = props.get("datasets") or []
+                        if not labels or not series or not all(
+                            len(item.get("values", [])) == len(labels) for item in series
+                        ):
+                            continue
+                        columns = ["Label"] + [item["name"] for item in series]
+                        values = list(zip(labels, *(item["values"] for item in series)))
+                    elif visual.get("visual_type") == "table" and visual.get("title") not in {
                         "Timeline", "Figures cited", "Recommended"
                     }:
+                        columns, values = props.get("columns"), props.get("values")
+                    else:
                         continue
-                    props = visual.get("props") or {}
-                    columns, values = props.get("columns"), props.get("values")
                     if columns and values and all(len(row) == len(columns) for row in values):
                         prior_data = {
                             "columns": columns, "row_count": len(values),
@@ -589,6 +601,14 @@ async def _answer_request(
         output.research_state = {"canonical_query": plan_query, "thread_id": thread_id,
                                  "scope_effective": effective_scope, "intent": "us_revenue_valuation"}
         return await _log_and_return(db, user_id, request.query, output, time.monotonic() - started)
+
+    if effective_scope == "live_web":
+        series = await public_series(plan_query)
+        if series:
+            await emit("evidence")
+            series.research_state = {"canonical_query": plan_query, "thread_id": thread_id,
+                                     "scope_effective": effective_scope, "intent": "public_series"}
+            return await _log_and_return(db, user_id, request.query, series, time.monotonic() - started)
 
     # Judge-directed tool routing starts now so its fast planning call
     # overlaps the SQL-generation LLM call below. plan_tools never raises

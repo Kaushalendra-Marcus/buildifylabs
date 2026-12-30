@@ -1,3 +1,4 @@
+import { useAuthStore } from '../auth/auth-store';
 /**
  * ScopePopover — the mobile-compact source + quota control. The desktop
  * composer shows the 3-way scope segments and the quota chip inline; on
@@ -11,7 +12,7 @@ import { useQuota } from '../../hooks/useQuota';
 import { formatRemaining } from '../../lib/format';
 import type { SourceScope } from '../../types/chat';
 import { WINDOW_QUESTIONS_LIMIT } from './quota-store';
-import { useScopeStore } from './scope-store';
+import { useAnswerScope, useScopeStore } from './scope-store';
 
 const OPTIONS: Array<{ value: SourceScope; label: string; hint: string; Icon: typeof Database }> = [
   { value: 'own_data', label: 'Your data', hint: 'Answers from your uploaded data.', Icon: Database },
@@ -20,7 +21,8 @@ const OPTIONS: Array<{ value: SourceScope; label: string; hint: string; Icon: ty
 ];
 
 export function ScopePopover({ onClose }: { onClose: () => void }) {
-  const scope = useScopeStore((state) => state.scope);
+  const guest = useAuthStore(state => state.user?.plan === 'guest');
+  const scope = useAnswerScope();
   const setScope = useScopeStore((state) => state.setScope);
   const { leftInWindow, resetsAt } = useQuota();
   const now = useNow(30_000);
@@ -29,7 +31,7 @@ export function ScopePopover({ onClose }: { onClose: () => void }) {
     <div className="scope-popover" role="dialog" aria-label="Answer source and quota">
       <p className="scope-popover__title">Answer from</p>
       <div className="scope-popover__options" role="group" aria-label="Source scope">
-        {OPTIONS.map(({ value, label, hint, Icon }) => (
+        {OPTIONS.filter(item => !guest || item.value === 'live_web').map(({ value, label, hint, Icon }) => (
           <button
             key={value}
             type="button"

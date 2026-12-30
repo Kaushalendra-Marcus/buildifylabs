@@ -58,7 +58,7 @@ describe('EmptyThread — guest (F6, specs/14 §6)', () => {
     render(<EmptyThread />)
 
     expect(
-      await screen.findByText('Ask anything about your business data'),
+      await screen.findByText('Ask a question on the live web'),
     ).toBeInTheDocument()
     expect(
       screen.queryByText('Add a CSV, PDF, or spreadsheet to get started'),

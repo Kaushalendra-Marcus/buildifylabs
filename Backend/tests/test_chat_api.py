@@ -1175,6 +1175,9 @@ def test_us_valuation_joins_by_ticker_and_keeps_revenue_order(client, seed, monk
     follow = "Would you like to see the revenue figures for these companies to compare with their market caps?"
     second = client.post("/chat", json={"query": follow, **body}).json()
     assert second["visuals"][0]["props"] == table["props"]
+    plural = "Compare their revenues and market caps side by side."
+    third = client.post("/chat", json={"query": plural, **body}).json()
+    assert third["visuals"][0]["props"] == table["props"]
 
 
 def test_web_followup_keeps_new_measure_and_scope():
