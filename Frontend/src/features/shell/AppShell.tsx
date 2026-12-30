@@ -91,7 +91,7 @@ export function AppShell() {
         <div className="app-shell__sidebar-head">
           <NavLink to="/" className="app-shell__brand" aria-label="Buildify Labs home">
             <span className="brand-tile brand-tile--sm" aria-hidden="true">
-              <img src="/logo.png" alt="" />
+              <img src="/logo.png" alt="" width="18" height="18" />
             </span>
             <span className="app-shell__brand-text">
               <span className="app-shell__brand-name">Buildify Labs</span>
@@ -168,7 +168,7 @@ export function AppShell() {
         <header className="app-shell__topbar">
           <NavLink to="/" className="app-shell__brand app-shell__brand--top" aria-label="Buildify Labs home">
             <span className="brand-tile brand-tile--sm" aria-hidden="true">
-              <img src="/logo.png" alt="" />
+              <img src="/logo.png" alt="" width="18" height="18" />
             </span>
             <span className="app-shell__brand-name">Buildify Labs</span>
           </NavLink>

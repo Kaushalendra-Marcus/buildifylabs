@@ -123,8 +123,39 @@ def _thread_id_for(request) -> str:
     return thread[:120]
 
 
+_WEB_REFERENCE = re.compile(r"\b(these|those|their|them|same|above|that list|chart that|plot it)\b", re.I)
+
+
+def _web_followup(query: str, prior_query: str, state: Optional[Dict[str, Any]]) -> tuple[str, Optional[int]]:
+    """Resolve explicit references within a live-web thread, keeping the new task first."""
+    if not state or state.get("scope_effective") != "live_web" or state.get("model_providers"):
+        return query, None
+    previous = str(state.get("canonical_query") or prior_query)
+    prior = previous.partition(" [previous question: ")[2].removesuffix("]") or previous
+    if not prior or not _WEB_REFERENCE.search(query):
+        return query, None
+    task = re.sub(r"^(?:would you like|do you want) (?:me )?to (?:see |view |know )?",
+                  "", query.strip(), flags=re.I)
+    if task != query.strip() and not re.match(r"(compare|show|list|plot|chart|rank)\b", task, re.I):
+        task = "Show " + task
+    # A restatement can refresh the same structured result. A new measure,
+    # period or filter must go through planning instead.
+    def terms(text):
+        text = re.sub(r"\bcapitali[sz]ations?\b", "cap", text.lower())
+        return set(re.findall(r"\w+", re.sub(r"\bcaps\b", "cap", text))) - set(
+            "show compare with to the these those their for and vs figures same them above "
+            "of by values please list side".split()
+        )
+
+    requested = terms(task)
+    count = valuation_count(prior)
+    if count and requested and requested <= terms(prior):
+        return prior, count
+    return f"{task} [previous question: {prior[:500]}]", None
+
+
 async def _load_prior_context(
-    db: AsyncSession, user_id: UUID, thread_id: Optional[str] = None,
+    db: AsyncSession, user_id: UUID, thread_id: Optional[str] = None, *, web_reference: bool = False,
 ) -> Tuple[Optional[str], Optional[Dict[str, Any]], Optional[Dict[str, Any]], str]:
     """Recover the previous turn from the user's QueryLogs history.
 
@@ -244,6 +275,23 @@ async def _load_prior_context(
         if not isinstance(prior_research_state, dict):
             prior_research_state = None
         if wanted:
+            # Web results have no SQL preview. Keep one structured table
+            # for follow-ups instead of trying to parse the previous prose.
+            if web_reference and prior_data is None and (prior_research_state or {}).get("scope_effective") == "live_web":
+                for visual in response.get("visuals") or []:
+                    if visual.get("visual_type") != "table" or visual.get("title") in {
+                        "Timeline", "Figures cited", "Recommended"
+                    }:
+                        continue
+                    props = visual.get("props") or {}
+                    columns, values = props.get("columns"), props.get("values")
+                    if columns and values and all(len(row) == len(columns) for row in values):
+                        prior_data = {
+                            "columns": columns, "row_count": len(values),
+                            "rows": [dict(zip(columns, row)) for row in values[:PRIOR_DATA_MAX_ROWS]],
+                            "from_query": log.query,
+                        }
+                        break
             providers = board_providers(response.get("visuals"))
             if providers:
                 prior_research_state = {**(prior_research_state or {}), "model_providers": providers}
@@ -436,7 +484,10 @@ async def _answer_request(
         return await _log_and_return(db, user_id, request.query, output, time.monotonic() - started)
 
     prior_clarification, prior_data, prior_research_state, prior_query = (
-        await _load_prior_context(db, user_id, thread_id)
+        await _load_prior_context(
+            db, user_id, thread_id,
+            web_reference=request.source_scope == "live_web" and bool(_WEB_REFERENCE.search(request.query)),
+        )
     )
 
     # Phase 3: a clarification reply is a fragment of the ORIGINAL research
@@ -525,7 +576,13 @@ async def _answer_request(
                 db, user_id, request.query, output, time.monotonic() - started
             )
 
+    user_query = request.query
     count = valuation_count(plan_query) if effective_scope == "live_web" else None
+    if effective_scope == "live_web" and thread_id and not prior_clarification and not count:
+        plan_query, count = _web_followup(plan_query, prior_query, prior_research_state)
+        if plan_query != request.query:
+            user_query = plan_query.partition(" [previous question: ")[0]
+            sql_prior_context = None
     if count:
         await emit("evidence")
         output = await valuation_answer(count)
@@ -956,7 +1013,7 @@ async def _answer_request(
         if not verified and effective_scope == "own_data" and rows and not document_context:
             verified = grouped_chart(plan_query, cleaned_sql, rows, data_profile)
         output = verified or await run_pipeline(
-            user_query=request.query,
+            user_query=user_query,
             db_data=rows,
             computed_numbers=computed,
             news_context=news_context,

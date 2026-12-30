@@ -15,6 +15,13 @@ import { useScopeStore } from '../scope-store';
 import { getErrorMessage } from '../../../lib/errors';
 import { isQuotaError } from '../../../lib/http';
 
+function directRequest(question: string) {
+  const task = question.replace(/^(?:would you like|do you want) (?:me )?to (?:see |view |know )?/i, '');
+  if (task === question) return question;
+  const request = /^(compare|show|list|plot|chart|rank)\b/i.test(task) ? task : 'Show ' + task;
+  return request[0].toUpperCase() + request.slice(1).replace(/\?$/, '');
+}
+
 export function FollowUpChips({ followups }: { followups: string[] }) {
   const addUserMessage = useChatStore((state) => state.addUserMessage);
   const addAssistantMessage = useChatStore((state) => state.addAssistantMessage);
@@ -66,7 +73,7 @@ export function FollowUpChips({ followups }: { followups: string[] }) {
 
   return (
     <div className="followup-chips" aria-label="Suggested follow-up questions">
-      {followups.map((question) => (
+      {followups.map(directRequest).map((question) => (
         <button
           key={question}
           type="button"

@@ -3,6 +3,7 @@
 
 .overview {
   max-width: 1080px;
+  overflow-wrap: anywhere;
   margin: 0 auto;
   padding: 28px 24px 64px;
   display: flex;
@@ -204,7 +205,7 @@
 
 .overview__grid {
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: 14px;
 }
 

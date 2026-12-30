@@ -124,6 +124,7 @@ function buildRows(props: GraphProps): Row[] {
 }
 
 interface GraphCardProps {
+  suffix?: string;
   props: GraphProps;
   title?: string;
   presentation?: boolean;
@@ -131,6 +132,7 @@ interface GraphCardProps {
 }
 
 export function GraphCard({
+  suffix = "",
   props,
   title,
   presentation = false,
@@ -189,7 +191,7 @@ export function GraphCard({
               <Tooltip
                 contentStyle={TOOLTIP_STYLE}
                 labelStyle={TOOLTIP_LABEL_STYLE}
-                formatter={(value) => prefix + Number(value).toLocaleString()}
+                formatter={(value) => prefix + Number(value).toLocaleString() + suffix}
               />
             </PieChart>
           </ResponsiveContainer>
@@ -198,8 +200,8 @@ export function GraphCard({
             style={{ height: donutHeight }}
             aria-hidden="true"
           >
-            <span className="visual-donut__total" title={prefix + total.toLocaleString()}>
-              {prefix}{formatCompactNumber(total)}
+            <span className="visual-donut__total" title={prefix + total.toLocaleString() + suffix}>
+              {prefix}{formatCompactNumber(total)}{suffix}
             </span>
             <span className="visual-donut__caption">total</span>
           </div>
@@ -209,7 +211,7 @@ export function GraphCard({
             <li key={`${slice.name}-${index}`}>
               <i aria-hidden="true" style={{ background: pieColor(index) }} />
               <span className="visual-donut__legend-name">{slice.name}</span>
-              <span>{prefix}{slice.value.toLocaleString()}</span>
+              <span>{prefix}{slice.value.toLocaleString()}{suffix}</span>
               <span className="visual-donut__legend-value">
                 {total > 0
                   ? `${((slice.value / total) * 100).toFixed(1)}%`
@@ -251,7 +253,7 @@ export function GraphCard({
       />
       <YAxis
         tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
-        tickFormatter={(value: number) => prefix + formatCompactNumber(Number(value))}
+        tickFormatter={(value: number) => prefix + formatCompactNumber(Number(value)) + suffix}
         tickMargin={8}
         tickLine={false}
         axisLine={false}
@@ -272,7 +274,7 @@ export function GraphCard({
       cursor={cursor}
       labelFormatter={label => monthLabel(String(label), true)}
       formatter={(value, name) => [
-        prefix + Number(value).toLocaleString(),
+        prefix + Number(value).toLocaleString() + suffix,
         String(name).replace(/\s*\(SUM\)$/i, ''),
       ]}
     />

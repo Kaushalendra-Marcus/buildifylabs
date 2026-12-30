@@ -55,6 +55,15 @@ def ensure_visuals(
     sources stay visible via web_sources) instead of shipping unverified
     charts.
     """
+    wants_events = re.search(
+        r"\b(timeline|chronology|news|headlines|events|milestones|developments|updates|what happened|what.s going on)\b",
+        query or "", re.I,
+    )
+    if not wants_events and web_sources:
+        output.visuals = [v for v in output.visuals or [] if not (
+            v.visual_type == "table" and (v.title.lower() == "timeline"
+            or v.props.get("columns") == ["Date", "Event"])
+        )]
     rows = list(rows or [])
     market_data = list(market_data or [])
     web_sources = list(web_sources or [])
@@ -621,7 +630,7 @@ def ensure_visuals(
             except Exception:
                 pass
             synthesized.append(recommended)
-        timeline = None if valuation_ranking else _timeline_visual(news_context, web_sources)
+        timeline = None if valuation_ranking or not wants_events else _timeline_visual(news_context, web_sources)
         if timeline is not None:
             synthesized.append(timeline)
         # Structured fundamentals comparison needs no snippet figures.

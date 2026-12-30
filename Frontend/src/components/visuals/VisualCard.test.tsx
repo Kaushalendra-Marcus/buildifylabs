@@ -404,3 +404,15 @@ it('provides the grouped trend as bars or an exact table without a pie', async (
   await user.click(screen.getByRole('button',{name:'Table'}))
   expect(screen.getByRole('table')).toHaveTextContent('622,000')
 })
+
+it('switches measures without reordering the ranked entities', async () => {
+  const user = userEvent.setup()
+  render(<VisualCard visual={{
+    title:'Hospital capacity', visual_type:'table',
+    props:{columns:['Rank','Site','Patients','Beds'],values:[[1,'West',500,23],[2,'East',230,54]]},
+  }}/>)
+  await user.click(screen.getByRole('button',{name:'Bar'}))
+  await user.selectOptions(screen.getByLabelText('Measure'),'Beds')
+  expect(screen.getByRole('list',{name:'Beds'})).toHaveTextContent('West23East54')
+  expect(screen.queryByRole('button',{name:'Pie'})).toBeNull()
+})

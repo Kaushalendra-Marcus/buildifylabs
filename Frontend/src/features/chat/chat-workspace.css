@@ -658,30 +658,6 @@ a.chat-header__brand:hover .chat-header__brand-name {
  * stay consistent with the landing page and the rest of the app.
  * `--font-mono` is theme-independent and lives on the base rule above. */
 
-/* Logo tile — the fox mark (public/logo.png, square face on black). The
- * face fills the frame, so the tile shows it direct with no crop math. */
-.brand-tile {
-  --tile: 30px;
-  flex: none;
-  width: var(--tile);
-  height: var(--tile);
-  border-radius: 8px;
-  overflow: hidden;
-  background: #000;
-}
-
-.brand-tile--sm {
-  --tile: 18px;
-  border-radius: 5px;
-}
-
-.brand-tile img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 /* ---------- Header (intelligence) ---------- */
 
 .chat-header {

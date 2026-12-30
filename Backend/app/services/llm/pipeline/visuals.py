@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from email.utils import parsedate_to_datetime
 import math
 import logging
 import re
@@ -337,13 +338,16 @@ def _timeline_visual(
     for index, snippet in enumerate(news_context or []):
         if index >= len(web_sources or []):
             break
-        date = ((web_sources[index] or {}).get("published_date") or "").strip()
-        if not date:
+        published = ((web_sources[index] or {}).get("published_date") or "").strip()
+        if not published:
             continue
-        # Keep ISO dates compact (YYYY-MM-DD); keep human dates like
-        # "Wed, 09 Sep 2026" intact instead of blind [:10] truncation
-        # ("Wed, 09 Se"). Cap at 24 chars for chip layout.
-        short_date = date[:10] if re.match(r"\d{4}-\d{2}-\d{2}", date) else date[:24]
+        try:
+            short_date = date.fromisoformat(published[:10]).isoformat()
+        except ValueError:
+            try:
+                short_date = parsedate_to_datetime(published).date().isoformat()
+            except (ValueError, TypeError, OverflowError):
+                continue
         event = " ".join(str(snippet).split())[:120]
         rows.append([short_date, f"{event} [{index + 1}]"])
     if len(rows) < 2:

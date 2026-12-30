@@ -1,3 +1,4 @@
+import { tableSeries } from './table-series';
 import { useState } from 'react';
 import { ChartColumn, ChartLine, ChartPie, Table2 } from 'lucide-react';
 import type { GraphProps, TableProps } from '../../lib/schemas/visuals';
@@ -111,6 +112,51 @@ export function CategoryViews({ graph, title, grouped }: {
         }} />
       ) : <GraphCard props={{ ...graph, chart_type: view }} title={title} />}
       {view === 'pie' && <small>Share of the displayed total</small>}
+    </>
+  );
+}
+
+export function TableViews({ table, title }: { table: TableProps; title: string }) {
+  const [view, select] = useState<View>('table');
+  const [index, setIndex] = useState(0);
+  const measures = tableSeries(table);
+  const series = measures[index] ?? measures[0];
+  if (!series) return <BusinessSummaryTable props={table} />;
+  const { temporal, pie, labels, name, values, unit } = series;
+  const views: View[] = ['table', 'bar'];
+  if (temporal) views.push('line');
+  if (pie) views.push('pie');
+  const active = views.includes(view) ? view : 'table';
+  const maximum = Math.max(...values.map(v => v ?? 0));
+  return (
+    <>
+      <ViewPicker views={views} selected={active} onChange={select} />
+      {active === 'table' ? <BusinessSummaryTable props={table} /> : (
+        <>
+          <div className="measure-selector">
+            {measures.length === 1 ? name : (
+              <select aria-label="Measure" value={index} onChange={e => setIndex(Number(e.target.value))}>
+                {measures.map((m, i) => <option key={i} value={i}>{m.name}</option>)}
+              </select>
+            )}
+          </div>
+          {active === 'bar' && values.every(v => v === null || v >= 0) ? (
+            <ol className="measure-bars" aria-label={name}>
+              {labels.map((label, i) => (
+                <li key={label}>
+                  <span>{label}</span><strong>{series.text[i] || '—'}</strong>
+                  {values[i] !== null && <div><i style={{ width: (maximum ? 100 * values[i] / maximum : 0) + '%' }} /></div>}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <GraphCard title={title} suffix={unit === '%' ? '%' : ''} props={{
+              chart_type: active, labels, datasets: [{ name, values }],
+              currency: unit === '$' ? 'USD' : unit === '₹' ? 'INR' : undefined,
+            }} />
+          )}
+        </>
+      )}
     </>
   );
 }

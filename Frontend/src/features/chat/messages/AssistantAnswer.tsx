@@ -1,3 +1,4 @@
+import { resultVisuals } from '../answer-quality';
 /**
  * AssistantAnswer (specs/14 §4.2) — the normal answer. A single left-aligned
  * block, NO bubble background (structured response, not a short chat turn):
@@ -10,7 +11,7 @@
  *   6. TrustFooter — ALWAYS visible: show-the-query | evidence limits | flag
  *   7. News-context row — only when `news_context` is non-empty
  */
-import type { TableProps } from '../../../lib/schemas/visuals';
+
 import { SourceContext } from '../../../components/source-context';
 import { Newspaper } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -40,10 +41,12 @@ function evidenceCaution(output: PipelineOutput, sourceCount: number) {
 
 export function AssistantAnswer({
   output,
+  question,
   answeredAt,
   conversationId = 'default',
 }: {
   output: PipelineOutput;
+  question?: string;
   answeredAt?: number;
   conversationId?: string;
 }) {
@@ -63,19 +66,11 @@ export function AssistantAnswer({
   const pinned = justPinned || alreadyPinned;
 
   // Source fragments are not presentation data. Keep original citation indices.
-  const excerpts = output.visuals.filter((v) => {
-    if (v.visual_type !== 'table') return false;
-    const columns = (v.props as TableProps).columns?.join('|');
-    return (
-      (v.title === 'Figures cited' && columns === 'Figure|Context') ||
-      (v.title === 'Recommended' && columns === 'Item|Source')
-    );
-  });
-  const visuals = output.visuals.filter((v) => !excerpts.includes(v));
-  const query = output.research_state?.canonical_query;
+  const query = question || output.research_state?.canonical_query;
+  const visuals = resultVisuals(output, String(query ?? ''));
   const unsupported =
     visuals.length === 0 &&
-    excerpts.length > 0 &&
+    output.visuals.length > 0 &&
     !/\[\d+\]/.test(output.answer) &&
     typeof query === 'string' &&
     /\btop\s+\d+\b/i.test(query) &&
@@ -98,7 +93,7 @@ export function AssistantAnswer({
               : output.answer
           }
         />
-        <VisualCardsGrid visuals={visuals} />
+        <VisualCardsGrid visuals={visuals} allowCharts={output.confidence > 0} />
       </SourceContext.Provider>
 
       <div className="answer-evidence">
@@ -128,7 +123,7 @@ export function AssistantAnswer({
         scopeDowngraded={scopeDowngraded}
         pinned={pinned}
         onPin={() => {
-          pinReport(output, conversationId);
+          pinReport({ ...output, visuals }, conversationId);
           setJustPinned(true);
         }}
       />

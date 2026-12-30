@@ -869,3 +869,40 @@
   .valuation-results .visual-table tr > :first-child { padding-left: 0; }
   .valuation-results .visual-table tr > :last-child { padding-right: 0; }
 }
+
+.measure-selector { margin: 12px 0; color: var(--text-secondary); font-size: 14px; }
+.measure-selector select {
+  max-width: 100%;
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+}
+.measure-bars { list-style: none; margin: 0; padding: 0; }
+.measure-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  margin-top: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.measure-bars strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+.measure-bars div { grid-column: 1 / -1; background: var(--border-default); border-radius: 4px; }
+.measure-bars i { display: block; height: 6px; background: var(--accent); border-radius: inherit; }
+
+@container (max-width: 315px) {
+  .valuation-results .visual-table tr > :is(th, td) {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+  .valuation-results .visual-table thead tr > th.visual-table__num {
+    white-space: normal;
+  }
+  .valuation-results .visual-table tr > :nth-child(2) {
+    min-width: 5em;
+    white-space: normal;
+  }
+}

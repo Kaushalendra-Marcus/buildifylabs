@@ -23,7 +23,7 @@ import { BusinessSummaryTable } from './BusinessSummaryTable';
 import { ComparisonCard } from './ComparisonCard';
 import { SeriesComparison } from './SeriesComparison';
 import { isAnnualComparison } from './visual-meta';
-import { AnnualViews, CategoryViews } from './ChartViews';
+import { AnnualViews, CategoryViews, TableViews } from './ChartViews';
 import { GraphCard } from './GraphCard';
 import { InsightCard } from './InsightCard';
 import { MetricCard } from './MetricCard';
@@ -35,9 +35,10 @@ interface VisualCardProps {
   visual: VisualOutput;
   /** Enlarged chart canvas for the read-only presentation deck. */
   presentation?: boolean;
+  allowCharts?: boolean;
 }
 
-export function VisualCard({ visual, presentation = false }: VisualCardProps) {
+export function VisualCard({ visual, presentation = false, allowCharts = true }: VisualCardProps) {
   switch (visual.visual_type) {
     case 'metric':
       return <MetricCard props={visual.props as MetricProps} />;
@@ -92,10 +93,11 @@ export function VisualCard({ visual, presentation = false }: VisualCardProps) {
         />
       );
     case 'table':
-      if (!presentation && visual.provenance?.intent === 'annual_revenue') {
+      if (presentation || !allowCharts) return <BusinessSummaryTable props={visual.props as TableProps} />;
+      if (visual.provenance?.intent === 'annual_revenue') {
         return <AnnualViews table={visual.props as TableProps} title={visual.title} />;
       }
-      return <BusinessSummaryTable props={visual.props as TableProps} />;
+      return <TableViews table={visual.props as TableProps} title={visual.title} />;
     case 'comparison':
       return <ComparisonCard props={visual.props as ComparisonProps} />;
     case 'insight':

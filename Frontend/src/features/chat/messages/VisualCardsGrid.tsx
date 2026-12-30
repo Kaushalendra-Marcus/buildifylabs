@@ -21,7 +21,7 @@ import { PresentationDeck } from './PresentationDeck';
 
 const WIDE_VISUAL_TYPES = new Set(['graph', 'table', 'comparison']);
 
-export function VisualCardsGrid({ visuals }: { visuals: VisualOutput[] }) {
+export function VisualCardsGrid({ visuals, allowCharts = true }: { visuals: VisualOutput[]; allowCharts?: boolean }) {
   const [presenting, setPresenting] = useState(false);
 
   if (visuals.length === 0) return null;
@@ -89,7 +89,7 @@ export function VisualCardsGrid({ visuals }: { visuals: VisualOutput[] }) {
                   <p className="visual-cards-grid__subtitle">{subtitle}</p>
                 )}
               </figcaption>
-              <VisualCard visual={visual} />
+              <VisualCard visual={visual} allowCharts={allowCharts} />
             </figure>
           );
         })}

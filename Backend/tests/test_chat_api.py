@@ -1161,7 +1161,8 @@ def test_us_valuation_joins_by_ticker_and_keeps_revenue_order(client, seed, monk
 
     monkeypatch.setattr(us, "_read", read)
     q = "valuation of top 3 company in usa - Provide latest market capitalization for the top 3 US companies by revenue"
-    result = client.post("/chat", json={"query": q, "source_scope": "live_web"}).json()
+    body = {"source_scope": "live_web", "thread_id": "valuation"}
+    result = client.post("/chat", json={"query": q, **body}).json()
     table, = result["visuals"]
     assert table["props"]["values"] == [
         [1, "First (AAA)", "$800B", "$123B"],
@@ -1170,6 +1171,20 @@ def test_us_valuation_joins_by_ticker_and_keeps_revenue_order(client, seed, monk
     ]
     assert "CCC" in result["answer"] and len(result["web_sources"]) == 2
     assert result["query_log_id"]
+
+    follow = "Would you like to see the revenue figures for these companies to compare with their market caps?"
+    second = client.post("/chat", json={"query": follow, **body}).json()
+    assert second["visuals"][0]["props"] == table["props"]
+
+
+def test_web_followup_keeps_new_measure_and_scope():
+    from app.routes.chat import _web_followup
+    q = "Would you like to see rainfall for these cities?"
+    prior = "Cities with the most sunshine"
+    assert _web_followup(q, prior, {"scope_effective": "live_web"}) == (
+        "Show rainfall for these cities? [previous question: Cities with the most sunshine]", None)
+    assert _web_followup(q, prior, {"scope_effective": "own_data"}) == (q, None)
+
 
 
 def test_us_valuation_requires_a_current_us_revenue_cohort(monkeypatch):

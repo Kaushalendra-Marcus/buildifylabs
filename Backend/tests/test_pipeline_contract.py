@@ -1156,7 +1156,7 @@ class TestMaxSynthesizedVisuals:
     """Phase 2 (specs/06 FR9 hardening): ensure_visuals() honors the single
     tunable ceiling MAX_SYNTHESIZED_VISUALS instead of mixed literal caps."""
 
-    QUERY = "headphones outlook"
+    QUERY = "headphones outlook and news timeline"
     SNIPPETS = [
         "OneOdio Pro 10 price is $1999 with strong growth outlook, great gains",
         "Ant Esports price is $1499 with strong growth outlook, great gains",
@@ -1193,6 +1193,10 @@ class TestMaxSynthesizedVisuals:
             fundamentals=list(self.FUNDAMENTALS), macro_data=[], price_history=[],
             financial_history=[],
         )
+
+    def test_publication_dates_alone_do_not_make_a_timeline(self):
+        self.QUERY = "headphones outlook"
+        assert all(v.title != "Timeline" for v in self._run_ensure().visuals)
 
     def test_web_only_fixture_reaches_seven_not_capped_at_six(self):
         from app.config import get_settings

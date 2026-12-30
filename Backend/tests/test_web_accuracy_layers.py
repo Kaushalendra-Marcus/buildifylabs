@@ -134,6 +134,13 @@ class TestGrounding:
 
 
 class TestNewVisualShapes:
+    def test_timeline_orders_rfc_and_iso_dates_without_cutting_off_months(self):
+        timeline = _timeline_visual(["A", "B"], [
+            {"published_date": "Tue, 29 Dec 2026 12:45:00 GMT"},
+            {"published_date": "2026-12-30T09:00:00Z"},
+        ])
+        assert timeline.props["values"] == [["2026-12-30", "B [2]"], ["2026-12-29", "A [1]"]]
+
     def test_timeline_needs_two_dated_snippets(self):
         timeline = _timeline_visual(
             ["first event happened", "second event happened"],

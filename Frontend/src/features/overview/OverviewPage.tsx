@@ -12,6 +12,7 @@ import { listFiles } from '../../api/files';
 import { getErrorMessage } from '../../lib/errors';
 import { useAuth } from '../../hooks/useAuth';
 import type { FileResponse } from '../../types';
+import { resultVisuals, invalidSavedResult, isGreeting } from '../chat/answer-quality';
 import { useChatStore } from '../chat/chat-store';
 import {
   LIFETIME_QUESTIONS_LIMIT,
@@ -88,30 +89,22 @@ export function OverviewPage() {
 
   const stats = useMemo(() => {
     const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const assistantAnswers = messages.filter((m) => m.role === 'assistant');
-    const recentAnswers = assistantAnswers.filter(
-      (m) => (m.createdAt ?? 0) >= weekAgo,
-    );
-    const lastAssistant = [...assistantAnswers].reverse()[0];
-    const lastOutput =
-      lastAssistant && lastAssistant.role === 'assistant' ? lastAssistant.output : null;
+    const questions = new Map<string, string>();
+    const answers = messages.filter(message => {
+      if (message.role === 'user') questions.set(message.conversationId, message.content);
+      if (message.role !== 'assistant') return false;
+      const { output } = message;
+      const query = questions.get(message.conversationId) || String(output.research_state?.canonical_query ?? '');
+      return output.answer.trim() && !output.clarification && output.confidence > 0 &&
+        output.research_state?.intent !== 'greeting' && !isGreeting(query) && !invalidSavedResult(output, query);
+    });
     return {
-      questionsWeek: recentAnswers.length,
+      questionsWeek: messages.filter(m => m.role === 'user' && (m.createdAt ?? 0) >= weekAgo).length,
       threads: conversations.length,
-      lastAnswer: lastOutput?.answer ?? null,
-      lastConfidence: lastOutput?.confidence ?? null,
-      lastVisuals: lastOutput?.visuals.length ?? 0,
+      recent: answers.slice(-3).reverse(),
     };
   }, [messages, conversations]);
-
-  const recentAssistant = useMemo(
-    () =>
-      messages
-        .filter((m) => m.role === 'assistant')
-        .slice(-3)
-        .reverse(),
-    [messages],
-  );
+  const recentAssistant = stats.recent;
 
   const windowLeft = Math.max(0, WINDOW_QUESTIONS_LIMIT - questionsInWindow);
   const lifetimeLeft = Math.max(0, LIFETIME_QUESTIONS_LIMIT - questionsLifetime);
@@ -185,7 +178,7 @@ export function OverviewPage() {
         <article className="overview__card">
           <p className="overview__card-label">Questions · 7 days</p>
           <p className="overview__card-value">{stats.questionsWeek}</p>
-          <p className="overview__card-note">{stats.threads} threads total</p>
+          <p className="overview__card-note">{stats.threads} {stats.threads === 1 ? 'thread' : 'threads'} total</p>
         </article>
         <article className="overview__card">
           <p className="overview__card-label">Datasets</p>
@@ -208,9 +201,7 @@ export function OverviewPage() {
           <p className="overview__card-label">Pinned reports</p>
           <p className="overview__card-value">{pinnedCount}</p>
           <p className="overview__card-note">
-            {stats.lastVisuals > 0
-              ? `${stats.lastVisuals} visuals in last answer`
-              : 'Pin charts from chat'}
+            {pinnedCount ? 'Saved to Reports' : 'No reports pinned yet'}
           </p>
         </article>
       </section>
@@ -271,24 +262,23 @@ export function OverviewPage() {
           <h2 className="overview__panel-title">Recent insights</h2>
           {recentAssistant.length === 0 ? (
             <p className="overview__empty">
-              No answers yet. Your last 3 traced answers will appear here.
+              No answers yet. Your latest analysis will appear here.
             </p>
           ) : (
             <ul className="overview__recent">
               {recentAssistant.map((m) => {
                 if (m.role !== 'assistant') return null;
+                const count = resultVisuals(m.output, String(m.output.research_state?.canonical_query ?? '')).length;
+                const preview = m.output.answer.replace(/\*\*|\s*\[\d+\]/g, '');
                 return (
                   <li key={m.id} className="overview__recent-item">
                     <p className="overview__recent-answer">
-                      {m.output.answer.slice(0, 160)}
-                      {m.output.answer.length > 160 ? '…' : ''}
+                      {preview.slice(0, 160)}
+                      {preview.length > 160 ? '…' : ''}
                     </p>
-                    <p className="overview__recent-meta">
-                      {m.output.visuals.length} visuals
-                      {Number.isFinite(m.output.confidence)
-                        ? ` · Confidence ${Math.round(m.output.confidence * 100)}%`
-                        : ''}
-                    </p>
+                    {count > 0 && (
+                      <p className="overview__recent-meta">{count} {count === 1 ? 'visual' : 'visuals'}</p>
+                    )}
                     <button
                       type="button"
                       className="overview__inline-link"
@@ -300,12 +290,6 @@ export function OverviewPage() {
                 );
               })}
             </ul>
-          )}
-          {stats.lastAnswer && (
-            <p className="overview__last">
-              Last answer: “{stats.lastAnswer.slice(0, 120)}
-              {stats.lastAnswer.length > 120 ? '…' : ''}”
-            </p>
           )}
         </section>
       </div>

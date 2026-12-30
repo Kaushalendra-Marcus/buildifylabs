@@ -19,10 +19,7 @@ import { useScopeStore } from './scope-store';
 import { EmptyThread } from './messages/EmptyThread';
 import './message-stream.css';
 
-function isGreeting(query: unknown) {
-  return typeof query === 'string' &&
-    /^(?:(?:hi+|hey+|hello+|hiya|greetings)(?:\s+there)?|good\s+(?:morning|afternoon|evening)|👋)[\s!?.…,👋\p{Emoji_Modifier}]*$/iu.test(query.trim());
-}
+import { isGreeting } from './answer-quality';
 
 export function MessageStream() {
   const allMessages = useChatStore((state) => state.messages);

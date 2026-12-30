@@ -1453,3 +1453,16 @@
 .answer-evidence .source-card:target { border-color: var(--accent); }
 .answer-evidence .source-card__title { font-weight: 500; }
 .answer-evidence .source-card__subtitle { font-family: inherit; }
+
+/* Let narrow tables use the full message width before scrolling individual cells. */
+@media (max-width: 370px) {
+  .chat-workspace .message-stream .message--assistant-answer .visual-cards-grid__card[data-visual-type="table"] {
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+  }
+  .message-stream .visual-table-wrap.valuation-results .visual-table tr > :is(th, td) {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+}

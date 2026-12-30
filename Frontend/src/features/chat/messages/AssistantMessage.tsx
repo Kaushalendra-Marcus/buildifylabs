@@ -11,6 +11,7 @@
 import type { AssistantChatMessage } from '../chat-store';
 import { classifyAssistantOutput } from '../chat-store';
 import { useChatStore } from '../chat-store';
+import { invalidSavedResult } from '../answer-quality';
 import { useScopeStore } from '../scope-store';
 import { AssistantIdentity } from './AssistantIdentity';
 import { FollowUpChips } from './FollowUpChips';
@@ -43,17 +44,15 @@ export function AssistantMessage({ message, question }: { message: AssistantChat
     return <FallbackMessage reason={message.output.answer} />;
   }
   const query = question || String(message.output.research_state?.canonical_query ?? '');
-  if (/\b(?:market cap(?:italization)?s?|valuations?)\b/i.test(query) &&
-      /\b(?:top|ranked|largest)\b/i.test(query) &&
-      message.output.visuals.some(v => /^(Cited (counts|amounts)|Revenue|Products) compared$/i.test(v.title))) {
+  if (invalidSavedResult(message.output, query)) {
     return (
       <div className="message message--assistant-answer">
         <AssistantIdentity />
-        <p>The saved figures couldn’t be matched to the companies in this ranking.</p>
-        {scope === 'live_web' && <FollowUpChips followups={[query]} />}
+        <p>The saved result couldn’t be verified against the requested comparison.</p>
+        {scope === 'live_web' && !/\b(these|those|them|their|same)\b/i.test(query) && <FollowUpChips followups={[query]} />}
       </div>
     );
   }
   if (hasInvalidComparison(message.output)) return <SavedRevenue message={message} />;
-  return <AssistantAnswer output={message.output} answeredAt={message.createdAt} conversationId={message.conversationId} />;
+  return <AssistantAnswer question={query} output={message.output} answeredAt={message.createdAt} conversationId={message.conversationId} />;
 }
