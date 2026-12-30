@@ -154,24 +154,35 @@ def chart_change(query):
     match = re.fullmatch(
         r"(?:please )?(?:(?:show|display|plot|render|draw|convert|change|switch|make) "
         r"(?:me )?)?(?:(?:it|this|that|these results|the same data) )?"
-        r"(?:as |in |to |into )?(?:a )?(bar|line|pie) (?:chart|graph|plot)[.!?]?",
+        r"(?:as |in |to |into )?(?:a )?(?:(bar|line|pie) (?:chart|graph|plot)|(table))[.!?]?",
         " ".join(query.lower().split()),
     )
-    return match[1] if match else None
+    return (match[1] or match[2]) if match else None
 
 
 def change_chart(payload, shape):
     """Redisplay one verified graph without regenerating its observations or citations."""
-    if not payload or not shape or len(payload.get("visuals") or []) != 1:
+    if not payload or shape not in {"line", "bar", "pie", "table"} or len(payload.get("visuals") or []) != 1:
         return None
     try:
         output = PipelineOutput.model_validate(payload)
         visual = output.visuals[0]
-        intent = (visual.provenance or {}).get("intent")
-        if (visual.visual_type != "graph" or intent not in {"grouped_total", "public_series"}
+        provenance = dict(visual.provenance or {})
+        intent = provenance.get("intent")
+        if (intent not in {"grouped_total", "public_series"}
                 or output.confidence <= 0 or output.clarification):
             return None
         props = visual.props
+        if visual.visual_type == "table" and provenance.get("series_name"):
+            # Only round-trip tables created from a single verified series.
+            labels, numbers = zip(*props["values"], strict=True)
+            props = {"labels": list(labels), "datasets": [
+                {"name": provenance.pop("series_name"), "values": list(numbers)}
+            ]}
+            if currency := provenance.pop("series_currency", None):
+                props["currency"] = currency
+        elif visual.visual_type != "graph":
+            return None
         labels, datasets = props["labels"], props["datasets"]
         if len(datasets) != 1 or not labels or len(labels) != len(datasets[0]["values"]):
             return None
@@ -183,7 +194,21 @@ def change_chart(payload, shape):
             return None
         if shape == "pie" and (intent != "grouped_total" or temporal or min(values) < 0 or not sum(values)):
             return None
-        props["chart_type"] = shape
+        if shape == "table":
+            name = datasets[0]["name"]
+            provenance["series_name"] = name
+            column = name.removesuffix(" (SUM)")
+            if currency := props.get("currency"):
+                provenance["series_currency"] = currency
+                column += f" ({currency})"
+            dimension = provenance.get("dimension") or visual.title.partition(" by ")[2] or "Group"
+            visual.visual_type = "table"
+            visual.props = {"columns": [dimension.capitalize(), column],
+                            "values": [list(row) for row in zip(labels, datasets[0]["values"])]}
+        else:
+            visual.visual_type = "graph"
+            visual.props = {**props, "chart_type": shape}
+        visual.provenance = provenance
         output.query_log_id = None
         output.thinking = ["Reused the previous observations and sources in this conversation"]
         output.followups = []

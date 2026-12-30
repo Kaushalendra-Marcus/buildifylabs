@@ -89,7 +89,11 @@ export function CategoryViews({ graph, title, grouped }: {
   const [override, select] = useState<View | null>(null);
   const { labels, datasets, chart_type } = graph;
   const series = datasets[0];
-  const trend = chart_type === 'line' && (grouped || labels.every(l => /^\d{4}(-\d{2}){0,2}$/.test(l)));
+  const chronological = labels.every((label, i) =>
+    /^\d{4}(-\d{2}){0,2}$/.test(label) && label.length === labels[0].length &&
+    Number.isFinite(Date.parse(label)) && new Date(label).toISOString().startsWith(label) &&
+    (i === 0 || label > labels[i - 1]));
+  const trend = (chart_type === 'line' && (grouped || chronological)) || (chart_type === 'bar' && chronological);
   const additive = chart_type === 'pie' ||
     (chart_type === 'bar' && /\(SUM\)$/i.test(series?.name ?? ''));
   const canShare = additive && series?.values.every(n => n !== null && n >= 0)

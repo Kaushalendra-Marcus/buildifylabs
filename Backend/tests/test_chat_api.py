@@ -1256,6 +1256,18 @@ def test_golden_sales_chat(client, seed, monkeypatch):
         else:
             assert rows_match(body["data_preview"], case["expected"]), case["id"]
         previous_sql = body["sql_query"]
+    # Reproduce a live format-only chain. No new SQL, changed order or duplicate cards.
+    for shape in ("table", "pie", "bar"):
+        result = client.post("/chat", json={"query": "Show that as a " + shape + ("" if shape == "table" else " chart"),
+                                            "thread_id": thread}).json()
+        assert len(result["visuals"]) == 1
+        assert result["sql_query"] == previous_sql
+        assert result["data_preview"] == body["data_preview"]
+        props = result["visuals"][0]["props"]
+        if shape == "table":
+            assert props == {"columns": ["Product", "Units"], "values": [["B", 28], ["A", 22]]}
+        else:
+            assert props == {**body["visuals"][0]["props"], "chart_type": shape}
     assert len(model_calls) == 1 and "churn" in model_calls[0]
 
 

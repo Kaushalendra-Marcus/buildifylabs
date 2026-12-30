@@ -425,3 +425,17 @@ it('allows an exact table but no pie for non-additive measurements', async () =>
   await user.click(screen.getByRole('button',{name:'Table'}))
   expect(screen.getByRole('table')).toHaveTextContent('12.4')
 })
+
+it('lets a chronological bar follow-up switch back to a line without another query', async () => {
+  const user = userEvent.setup()
+  render(<VisualCard visual={{
+    title: 'Brazil · Population by year', visual_type: 'graph', provenance: {intent: 'public_series'},
+    props: {chart_type: 'bar', labels: ['2018','2019','2020'],
+      datasets: [{name: 'Population', values: [206107261,207455459,208660842]}]},
+  }}/>)
+  await user.click(screen.getByRole('button', {name:'Line'}))
+  expect(screen.getByRole('img', {name:/line chart/})).toBeVisible()
+  await user.click(screen.getByRole('button', {name:'Table'}))
+  expect(screen.getByRole('table')).toHaveTextContent('207,455,459')
+  expect(screen.queryByRole('button', {name:'Pie'})).toBeNull()
+})

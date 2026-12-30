@@ -440,6 +440,20 @@ def _normalize_published_date(value: Any) -> Optional[str]:
             return None
 
 
+def _page_identity(url: str) -> str:
+    """Group common link variants for citation deduplication. Keep the returned URL intact."""
+    try:
+        parsed = urlsplit(url)
+        if not parsed.hostname or parsed.scheme not in {"http", "https"}:
+            return url
+        query = "&".join(part for part in parsed.query.split("&")
+                         if not part.lower().startswith(("utm_", "fbclid=", "gclid=")))
+        return parsed._replace(netloc=parsed.netloc.lower().removeprefix("www."),
+                               path=parsed.path.rstrip("/"), query=query, fragment="").geturl()
+    except ValueError:
+        return url
+
+
 def _news_article(url: str, query: str) -> bool:
     """A publisher feed or repost is not a dated article."""
     try:
@@ -2501,11 +2515,11 @@ async def search_web(
                 text_key = " ".join(text.lower().split())
                 if not text_key or text_key in seen_texts:
                     continue
-                if url and url in seen_urls:
+                if url and _page_identity(url) in seen_urls:
                     continue
                 seen_texts.add(text_key)
                 if url:
-                    seen_urls.add(url)
+                    seen_urls.add(_page_identity(url))
                 merged_texts.append(text)
                 source_entry: dict[str, Any] = {
                     "title": _source_title(text),
@@ -2725,11 +2739,11 @@ async def search_web(
                             _key = " ".join(_text.lower().split())
                             if not _key or _key in seen_texts:
                                 continue
-                            if _url and _url in seen_urls:
+                            if _url and _page_identity(_url) in seen_urls:
                                 continue
                             seen_texts.add(_key)
                             if _url:
-                                seen_urls.add(_url)
+                                seen_urls.add(_page_identity(_url))
                             merged_texts.append(_text)
                             _entry: dict[str, Any] = {
                                 "title": _source_title(_text),

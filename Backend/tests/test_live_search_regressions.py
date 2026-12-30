@@ -109,3 +109,19 @@ def test_long_report_keeps_relevant_passage_instead_of_only_cover():
     text = "Introduction and index. " * 110 + "Fiscal 2024 revenue was $1.6 billion."
     excerpt = fact_excerpt(text, "What was fiscal 2024 revenue?")
     assert len(excerpt) <= 1300 and excerpt in text and "$1.6 billion" in excerpt
+
+
+def test_citation_identity_keeps_filters_and_deduplicates_tracking():
+    page = 'https://www.example.org/article/?year=2024&utm_source=feed#data'
+    assert search._page_identity(page) == 'https://example.org/article?year=2024'
+    assert search._page_identity(page) != search._page_identity(page.replace('2024', '2025'))
+
+
+def test_filing_search_prefers_regulator_over_mirror():
+    texts = ['2023 annual report net sales', '2023 annual report net sales for fiscal year']
+    urls = ['https://sec.gov.invalid/Archives/edgar/report', 'https://www.sec.gov/Archives/edgar/report']
+    texts.append('2023 annual report net sales')
+    candidates = [{'url': url} for url in urls]
+    candidates.append({'title': 'EX-99.1 Results', 'url': 'https://sec.gov/Archives/edgar/exhibit', 'score': 1})
+    _, sources = rank_snippet_pairs(texts, candidates, '2023 annual report net sales')
+    assert sources[0]['url'] == urls[1]

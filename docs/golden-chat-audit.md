@@ -36,4 +36,45 @@ SQL scoring uses the repository's row matcher, including result count. Chart sco
 
 Run `python -m pytest -q tests/test_chat_api.py -k 'golden_sales_chat or web_chart_change'` from Backend for offline regression coverage. The offline test simulates the unsupported SQL response. The PostgreSQL audit above used the actual provider.
 
-The deployed guest session did not allow uploads. Repeat the suite after deployment with a signed-in test account. Check mobile chart labels and table scrolling, test large files and concurrent usage, and verify follow-ups across multiple datasets before treating this as production sign-off.
+
+## Production verification for da34d4a
+
+GitHub recorded a successful production deployment for [da34d4a](https://github.com/Kaushalendra-Marcus/buildifylabs/commit/da34d4a9932831875ce7343688afa07c514c1594). The chat bundle served the updated timeout message. The production API reported healthy, version 1.2.0. Its health response does not expose a commit hash.
+
+The live streaming API passed all 14 result checks on a dedicated account with the fixture uploaded as CSV. Median time to the final answer was about 2.05 seconds, including network time. Each supported request produced one visual. The unsupported churn question returned no data or chart. The upload was removed after testing. The account and query history remain.
+
+| # | Production question | Result | Response (s) |
+|---|---|---|---:|
+| 1 | What is the total revenue? | Pass (metric) | 3.85 |
+| 2 | Show revenue by region | Pass (bar) | 2.65 |
+| 3 | Which region has the highest revenue? | Pass (metric) | 3.86 |
+| 4 | Revenue by product | Pass (bar) | 1.90 |
+| 5 | How many orders are there? | Pass (metric) | 1.94 |
+| 6 | What is the average number of units per order? | Pass (metric) | 1.91 |
+| 7 | What was the total revenue in the East region? | Pass (metric) | 1.97 |
+| 8 | Which product sold the most units? | Pass (metric) | 2.12 |
+| 9 | What was the total revenue in the last 7 days? | Pass (metric) | 1.95 |
+| 10 | What is the customer churn rate? | Pass (declined) | 2.07 |
+| 11 | Show a bar chart of total revenue by region | Pass (bar) | 2.12 |
+| 12 | Show that as a pie chart | Pass (pie) | 1.48 |
+| 13 | Show a line chart of daily revenue | Pass (line) | 2.04 |
+| 14 | Show total units by product for the East region | Pass (bar) | 2.32 |
+
+### Live web checks
+
+The production API returned eight answers with in-range citation markers. Two population charts and the planet comparison matched all 13 source values. A separate production browser check confirmed the five Brazil table values, the bar rendering and the World Bank citation destination.
+
+| Request | Finding |
+|---|---|
+| India population, 2018–2022 | All five observations matched the [World Bank dataset](https://api.worldbank.org/v2/country/IND/indicator/SP.POP.TOTL?format=json&per_page=100). |
+| What about Brazil? | The country changed and the years stayed the same. All five values matched the [World Bank dataset](https://api.worldbank.org/v2/country/BRA/indicator/SP.POP.TOTL?format=json&per_page=100). |
+| Show that as a bar chart | Data and citation stayed unchanged. The browser lost the Line option. |
+| Equatorial radii of Jupiter, Saturn and Neptune | All three bars matched [NASA JPL](https://ssd.jpl.nasa.gov/planets/phys_par.html). |
+| Closest to Saturn in radius | The answer correctly chose Jupiter with a difference of 11,224 km. |
+| Curiosity landing | Date, time zone and crater matched [NASA JPL](https://www.jpl.nasa.gov/missions/mars-science-laboratory-curiosity-rover-msl/). A separate automated HTTP request returned 403. |
+| Apple fiscal 2023 net sales | The answer rounded correctly to $383.3 billion and cited a third-party page. Verified against the [SEC filing](https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/R25.htm). |
+| Louvre opening | The answer cited a travel site. The date matched the [museum's history](https://www.louvre.fr/en/explore/the-palace/italian-painting-in-perspective). |
+
+### Local fixes pending deployment
+
+An additional three-message CSV test switched regional sales from bars to a table and then to a pie chart. Each format change returned three cards, and the table changed row order. Local regression tests now require one visual with the same SQL and ordered values. The browser component test covers returning from chronological bars to a line. Citation tests cover duplicate page URLs and prioritizing an SEC filing over a mirror or exhibit. Rerun these checks after release.

@@ -136,6 +136,7 @@ def rank_snippet_pairs(
         release = re.search(r"\b(?:latest|current|stable)\b", query or "", re.I) and re.search(
             r"\b(?:version|release)\b", query or "", re.I)
 
+        filing = re.search(r"\b(?:annual report|quarterly report|10-[kq]|sec filing)\b", query or "", re.I)
         terms = _query_terms(query)
         period = earnings_period(query)
         indexed = list(enumerate(zip(texts, sources)))
@@ -153,6 +154,13 @@ def rank_snippet_pairs(
             publisher = 1.0 if preferred else 0.0
             if named and not domains and named[1].lower() in host.split(".")[-2:-1]:
                 publisher += 0.3
+            if (filing and (host == "sec.gov" or host.endswith(".sec.gov"))
+                    and "/archives/edgar/" in source["url"].lower()):
+                # An earnings exhibit can repeat the figures but is not the requested filing.
+                title = str(source.get("title") or "")
+                exhibit = re.search(r"^(?:EX-\d|Exhibit\s+\d)", title, re.I)
+                if not exhibit and overlap:
+                    publisher += 0.4
             if release and host:
                 # A release index with patch versions beats a major-version guide.
                 if re.search(r"\b\d+\.\d+\.\d+\b", text):
