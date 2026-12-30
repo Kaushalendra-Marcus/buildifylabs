@@ -55,6 +55,12 @@ def ensure_visuals(
     sources stay visible via web_sources) instead of shipping unverified
     charts.
     """
+    from app.services.llm.context_budget import is_fact_lookup, is_news_digest
+    if (web_sources and not rows and (is_fact_lookup(query) or is_news_digest(query))
+            and not any(s.get("provider") == "your_documents" for s in web_sources if isinstance(s, dict))
+            and not (price_history or financial_history or market_data or macro_data)):
+        output.visuals = []
+        return output
     wants_events = re.search(
         r"\b(timeline|chronology|news|headlines|events|milestones|developments|updates|what happened|what.s going on)\b",
         query or "", re.I,
@@ -612,7 +618,8 @@ def ensure_visuals(
                     synthesized.append(product_table)
             except (TypeError, ValueError):
                 synthesized.append(product_table)
-        recommended = None if valuation_ranking else _recommended_table_visual(news_context, web_sources)
+        asks_for_items = re.search(r"\b(recommend\w*|best|suggest\w*|top|list|rank\w*)\b", query or "", re.I)
+        recommended = _recommended_table_visual(news_context, web_sources) if asks_for_items and not valuation_ranking else None
         if recommended is not None:
             # Recommended-items table (books/products/tools with citing
             # sources): pure evidence phrases, never invented.

@@ -226,7 +226,7 @@ class TestChatHappyPath:
     def test_chat_returns_pipeline_output_with_traceability(self, client, seed, monkeypatch):
         mock_llms(monkeypatch)
         resp = client.post(
-            "/chat", json={"query": "What is the average revenue?", "source_scope": "own_data"}
+            "/chat", json={"query": "What is the average daily revenue?", "source_scope": "own_data"}
         )
         assert resp.status_code == 200
         body = resp.json()
@@ -569,7 +569,7 @@ class TestChatStream:
             _pipeline_fake(PIPELINE_JSON),
         )
         resp = client.post(
-            "/chat/stream", json={"query": "What is the average revenue?"}
+            "/chat/stream", json={"query": "What is the average daily revenue?"}
         )
         assert resp.status_code == 200
 
@@ -665,7 +665,7 @@ class TestExternalContextClarification:
         mock_llms(monkeypatch)
         resp = client.post(
             "/chat",
-            json={"query": "What is the average revenue?", "source_scope": "own_data"},
+            json={"query": "What is the average daily revenue?", "source_scope": "own_data"},
         )
         assert resp.status_code == 200
         assert resp.json()["clarification"] is None
@@ -722,7 +722,7 @@ class TestSqlSelfCorrection:
         )
         resp = client.post(
             "/chat",
-            json={"query": "What is the average revenue?", "source_scope": "own_data"},
+            json={"query": "What is the average daily revenue?", "source_scope": "own_data"},
         )
         assert resp.status_code == 200
         body = resp.json()
@@ -748,7 +748,7 @@ class TestSqlSelfCorrection:
         )
         resp = client.post(
             "/chat",
-            json={"query": "What is the average revenue?", "source_scope": "own_data"},
+            json={"query": "What is the average daily revenue?", "source_scope": "own_data"},
         )
         # The retry must not mask a genuinely bad question: today's exact
         # graceful fallback stands, and the retry stays bounded (no loop).
@@ -772,7 +772,7 @@ class TestSqlSelfCorrection:
         )
         resp = client.post(
             "/chat",
-            json={"query": "What is the average revenue?", "source_scope": "own_data"},
+            json={"query": "What is the average daily revenue?", "source_scope": "own_data"},
         )
         assert resp.status_code == 200
         assert resp.json()["answer"]
@@ -799,7 +799,7 @@ class TestConversationContinuity:
         first = client.post(
             "/chat",
             json={
-                "query": "What was revenue by region?",
+                "query": "What was revenue by region in 2024?",
                 "source_scope": "own_data",
                 "thread_id": "thread-a",
             },
@@ -817,7 +817,7 @@ class TestConversationContinuity:
         assert len(sql_prompts) == 2
         assert "Previous question in this conversation" not in sql_prompts[0]
         assert "Previous question in this conversation" in sql_prompts[1]
-        assert "What was revenue by region?" in sql_prompts[1]
+        assert "What was revenue by region in 2024?" in sql_prompts[1]
 
     def test_cross_thread_isolation_no_leakage(
         self, client, seed, monkeypatch
@@ -841,7 +841,7 @@ class TestConversationContinuity:
         first = client.post(
             "/chat",
             json={
-                "query": "What was revenue by region?",
+                "query": "What was revenue by region in 2024?",
                 "source_scope": "own_data",
                 "thread_id": "thread-a",
             },
@@ -858,7 +858,7 @@ class TestConversationContinuity:
         assert second.status_code == 200
         assert len(sql_prompts) == 2
         assert "Previous question in this conversation" not in sql_prompts[1]
-        assert "What was revenue by region?" not in sql_prompts[1]
+        assert "What was revenue by region in 2024?" not in sql_prompts[1]
 
     def test_missing_thread_id_falls_back_to_latest_thread_only(
         self, client, seed, monkeypatch
@@ -880,7 +880,7 @@ class TestConversationContinuity:
         first_resp = client.post(
             "/chat",
             json={
-                "query": "What was revenue by region?",
+                "query": "What was revenue by region in 2024?",
                 "source_scope": "own_data",
                 "thread_id": "thread-a",
             },
@@ -926,7 +926,7 @@ class TestConversationContinuity:
         # Latest thread only: thread-b's turn is the fallback context;
         # thread-a's older turn must not leak in alongside it.
         assert "How is profit trending?" in sql_prompts[2]
-        assert "What was revenue by region?" not in sql_prompts[2]
+        assert "What was revenue by region in 2024?" not in sql_prompts[2]
 
 
 class TestForecasting:
@@ -1203,3 +1203,105 @@ def test_us_valuation_requires_a_current_us_revenue_cohort(monkeypatch):
     monkeypatch.setattr(us, "_read", AsyncMock(return_value="<p>KOSE A005930 943 billion</p>"))
     output = asyncio.run(us.valuation_answer(10))
     assert not output.visuals and not output.web_sources and "couldn’t verify" in output.answer
+
+
+def test_golden_sales_chat(client, seed, monkeypatch):
+    """Exercise all 14 sales questions including the same-thread chart change."""
+    from pathlib import Path
+    from scripts.eval_sql import load_cases, rows_match
+
+    directory = Path(__file__).resolve().parents[1] / "evals"
+    fixtures, cases = load_cases(directory / "sql_golden.jsonl")
+    cases += [json.loads(line) for line in (directory / "chat_visuals.jsonl").read_text().splitlines()
+              if line.startswith("{")]
+
+    async def load_sales():
+        async with seed() as session:
+            await session.execute(text(f'DROP TABLE "{USER_TABLE}"'))
+            await session.execute(text(f'CREATE TABLE "{USER_TABLE}" (order_date DATE, region TEXT, '
+                                       'product TEXT, revenue INTEGER, units INTEGER)'))
+            await session.execute(
+                text(f'INSERT INTO "{USER_TABLE}" VALUES (:order_date,:region,:product,:revenue,:units)'),
+                [dict(zip(fixtures["sales"]["columns"], row)) for row in fixtures["sales"]["rows"]],
+            )
+            await session.commit()
+
+    asyncio.run(load_sales())
+    # The only model-dependent case is an unsupported metric. Its SQL
+    # sentinel is simulated here. The live eval checks the actual model.
+    model_calls = []
+
+    async def unavailable(prompt, **kwargs):
+        model_calls.append(prompt)
+        return {"content": "SELECT 'INVALID_QUERY' LIMIT 1"}
+
+    monkeypatch.setattr("app.routes.chat.generate_response", unavailable)
+    for case in cases:
+        if not case.get("followup"):
+            thread = case["id"]
+        body = client.post("/chat", json={"query": case["question"], "thread_id": thread}).json()
+        assert body["answer"] and body["query_log_id"], case["id"]
+        if case.get("expect_invalid"):
+            assert not body["visuals"] and not body["sql_query"] and body["confidence"] == 0
+            assert "Available fields" in body["answer"]
+            continue
+        assert len(body["visuals"]) == 1, case["id"]
+        if "chart" in case:
+            props = body["visuals"][0]["props"]
+            assert props["chart_type"] == case["chart"]
+            assert props["labels"] == list(case["series"])
+            assert props["datasets"][0]["values"] == list(case["series"].values())
+            if case.get("followup"):
+                assert body["sql_query"] == previous_sql
+        else:
+            assert rows_match(body["data_preview"], case["expected"]), case["id"]
+        previous_sql = body["sql_query"]
+    assert len(model_calls) == 1 and "churn" in model_calls[0]
+
+
+def test_web_chart_change_keeps_citations_in_thread(client, seed, monkeypatch):
+    from app.services.public_series import _series
+
+    async def series(query):
+        assert "population" in query
+        return _series("Population rose", "Population by year", "Population", "people",
+                       {"2019": 100, "2020": 123}, "line", "World Bank", "https://api.worldbank.org/")
+
+    monkeypatch.setattr("app.routes.chat.public_series", series)
+    opts = {"thread_id": "yearly", "source_scope": "live_web"}
+    first = client.post("/chat", json={**opts, "query": "Show population by year"}).json()
+    second = client.post("/chat", json={**opts, "query": "Show that as a bar chart"}).json()
+    assert second["web_sources"] == first["web_sources"]
+    assert second["visuals"][0]["props"] == {**first["visuals"][0]["props"], "chart_type": "bar"}
+    assert second["query_log_id"] != first["query_log_id"]
+
+
+def test_aggregate_ranking_keeps_ties_and_rejects_unresolved_filters():
+    import sqlite3
+    from app.services.data.simple_aggregate import plan_aggregate
+
+    profile = {"row_count": 3, "columns": [
+        {"name": "channel", "type": "text", "distinct": 3},
+        {"name": "sales", "type": "numeric"},
+    ]}
+    plan = plan_aggregate("Which channel had the highest sales?", profile, "orders")
+    with sqlite3.connect(":memory:") as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute("CREATE TABLE orders(channel TEXT, sales INTEGER)")
+        conn.execute("INSERT INTO orders VALUES ('Direct', 30), ('Retail', 30), ('Online', 10)")
+        rows = [dict(row) for row in conn.execute(plan.sql)]
+    assert [row["winner"] for row in rows] == ["Direct", "Retail"]
+    assert "tied" in plan.answer(rows, profile).answer
+    assert plan_aggregate("Total sales for California", profile, "orders") is None
+
+
+def test_chart_change_rejects_new_filters_and_unsuitable_axes():
+    from app.services.grouped_chart import chart_change, change_chart
+    from app.services.public_series import _series
+
+    assert chart_change("Show that as a bar chart for 2021") is None
+    series = _series("Population", "Population by year", "Population", "people",
+                     {"2019": 100, "2020": 123}, "line", "World Bank", "https://api.worldbank.org/")
+    assert change_chart(series.model_dump(), "pie") is None
+    series.visuals[0].props["labels"] = ["East", "West"]
+    assert change_chart(series.model_dump(), "line") is None

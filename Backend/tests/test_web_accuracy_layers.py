@@ -353,7 +353,7 @@ class TestJsonTransportCircuitBreaker:
                 return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
         class _Client:
-            def __init__(self, api_key):
+            def __init__(self, api_key, **options):
                 self.chat = SimpleNamespace(completions=_Completions())
 
         monkeypatch.setattr(groq_mod, "AsyncGroq", _Client)

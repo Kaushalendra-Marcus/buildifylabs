@@ -29,7 +29,7 @@ def _install(monkeypatch, model="openai/gpt-oss-120b", replies=None):
             )
 
     class _Client:
-        def __init__(self, api_key):
+        def __init__(self, api_key, **options):
             self.chat = SimpleNamespace(completions=_Completions())
 
     async def _hf(prompt, system_prompt):
@@ -227,7 +227,7 @@ def _install_stream(monkeypatch, scripts, model="openai/gpt-oss-120b"):
             return _gen()
 
     class _Client:
-        def __init__(self, api_key):
+        def __init__(self, api_key, **options):
             self.chat = SimpleNamespace(completions=_Completions(api_key))
 
     async def _hf(prompt, system_prompt):

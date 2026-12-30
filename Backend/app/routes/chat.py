@@ -66,9 +66,10 @@ from app.services.data.stats import (
 )
 from app.services.llm.groq_service import generate_response
 from app.services.web_search import search_web
-from app.services.public_series import public_series
+from app.services.public_series import public_series, series_followup
 from app.services.us_valuation import valuation_answer, valuation_count
-from app.services.grouped_chart import category_sql, grouped_chart, preserve_trend
+from app.services.grouped_chart import category_sql, grouped_chart, preserve_trend, chart_change, change_chart
+from app.services.data.simple_aggregate import plan_aggregate
 from app.services.provider_revenue import board_providers, resolve_request
 from app.config import get_settings
 from app.services.llm.langchain_pipeline import (
@@ -132,6 +133,10 @@ def _web_followup(query: str, prior_query: str, state: Optional[Dict[str, Any]])
     if not state or state.get("scope_effective") != "live_web" or state.get("model_providers"):
         return query, None
     previous = str(state.get("canonical_query") or prior_query)
+    if state.get("intent") == "public_series":
+        updated = series_followup(query, previous)
+        if updated:
+            return updated, None
     prior = previous.partition(" [previous question: ")[2].removesuffix("]") or previous
     if not prior or not _WEB_REFERENCE.search(query):
         return query, None
@@ -158,6 +163,7 @@ def _web_followup(query: str, prior_query: str, state: Optional[Dict[str, Any]])
 
 async def _load_prior_context(
     db: AsyncSession, user_id: UUID, thread_id: Optional[str] = None, *, web_reference: bool = False,
+    chart_scope: Optional[str] = None,
 ) -> Tuple[Optional[str], Optional[Dict[str, Any]], Optional[Dict[str, Any]], str]:
     """Recover the previous turn from the user's QueryLogs history.
 
@@ -277,6 +283,8 @@ async def _load_prior_context(
         if not isinstance(prior_research_state, dict):
             prior_research_state = None
         if wanted:
+            if chart_scope and (prior_research_state or {}).get("scope_effective") == chart_scope:
+                prior_research_state = {**prior_research_state, "_chart_payload": response}
             # Web results have no SQL preview. Keep one structured result
             # for follow-ups instead of trying to parse the previous prose.
             if web_reference and prior_data is None and (prior_research_state or {}).get("scope_effective") == "live_web":
@@ -339,6 +347,8 @@ async def _log_and_return(
     flag this exact answer.
     """
     log = QueryLogs(
+        # Preserve subsecond ordering for rapid follow-ups on SQLite.
+        created_at=datetime.now(timezone.utc),
         user_id=user_id,
         query=query_text,
         response=output.model_dump_json(),
@@ -482,6 +492,7 @@ async def _answer_request(
     rows: list = []
     cleaned_sql = None
     comparison = None
+    aggregate = None
     table_name = None
     data_profile: dict = {}
     cost_ledger.begin_request()
@@ -495,9 +506,11 @@ async def _answer_request(
         )
         return await _log_and_return(db, user_id, request.query, output, time.monotonic() - started)
 
+    new_shape = chart_change(request.query) if thread_id and not request.file_ids else None
     prior_clarification, prior_data, prior_research_state, prior_query = (
         await _load_prior_context(
             db, user_id, thread_id,
+            chart_scope=request.source_scope if new_shape else None,
             web_reference=request.source_scope == "live_web" and bool(_WEB_REFERENCE.search(request.query)),
         )
     )
@@ -588,6 +601,13 @@ async def _answer_request(
                 db, user_id, request.query, output, time.monotonic() - started
             )
 
+    prior_payload = (prior_research_state or {}).pop("_chart_payload", None)
+    if new_shape and effective_scope == request.source_scope and not prior_clarification:
+        redisplay = change_chart(prior_payload, new_shape)
+        if redisplay:
+            await emit("evidence")
+            return await _log_and_return(db, user_id, request.query, redisplay, time.monotonic() - started)
+
     user_query = request.query
     count = valuation_count(plan_query) if effective_scope == "live_web" else None
     if effective_scope == "live_web" and thread_id and not prior_clarification and not count:
@@ -656,7 +676,11 @@ async def _answer_request(
                 and not sql_prior_context and getattr(get_settings(), "ENABLE_DRIVER_ANALYSIS", True)
             ):
                 comparison = plan_comparison(plan_query, data_profile or {}, table_name)
-            if comparison:
+            if effective_scope == "own_data" and not comparison and not request.file_ids and not prior_clarification:
+                aggregate = plan_aggregate(plan_query, data_profile, table_name)
+            if aggregate:
+                cleaned_sql = aggregate.sql
+            elif comparison:
                 cleaned_sql = comparison.sql
             elif effective_scope == "own_data" and not sql_prior_context and not request.file_ids:
                 cleaned_sql = category_sql(plan_query, data_profile, table_name)
@@ -820,13 +844,14 @@ async def _answer_request(
             db, user_id, plan_query, output, time.monotonic() - started
         )
     if exec_result is _Sentinel:
+        available = ", ".join(c["name"].replace("_", " ") for c in (data_profile or {}).get("columns", [])[:8])
         # specs/05 §5.3 + §6: the sentinel short-circuits to a graceful message,
         # never returned as if it were data; still logged so failures show up.
         output = fallback_output(
             reason=(
                 sql_error
-                or "I couldn't turn that into a query for your data - try "
-                "rephrasing the question."
+                or (f"I couldn't turn that into a query for this upload. Available fields include {available}."
+                    if available else "I couldn't turn that into a query for your data - try rephrasing the question.")
             )
         )
         try:
@@ -970,8 +995,8 @@ async def _answer_request(
                     # retrieved_at is transport metadata; the source's own
                     # publication date (published_date/source_published_at)
                     # is never overwritten (P1#28).
-                    **{k: v for k, v in source.items() if k != "retrieved_at"},
-                    "retrieved_at": retrieved_at,
+                    **source,
+                    "retrieved_at": source.get("retrieved_at") or retrieved_at,
                 }
                 for source in web_sources
             ]
@@ -1030,6 +1055,8 @@ async def _answer_request(
             count = leaderboard_request(plan_query)
             verified = (leaderboard_answer(count, news_context, web_sources) if count
                         else annual_ranking(plan_query, news_context, web_sources))
+        if aggregate and aggregate.sql == cleaned_sql and not document_context:
+            verified = aggregate.answer(rows, data_profile)
         if not verified and effective_scope == "own_data" and rows and not document_context:
             verified = grouped_chart(plan_query, cleaned_sql, rows, data_profile)
         output = verified or await run_pipeline(

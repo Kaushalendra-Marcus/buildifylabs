@@ -29,10 +29,11 @@ def _install(monkeypatch, scripts, hf_text="hf answer"):
             return SimpleNamespace(choices=[choice])
 
     class _Client:
-        def __init__(self, api_key):
+        def __init__(self, api_key, **options):
             self.chat = SimpleNamespace(completions=_Completions(api_key))
 
-    def _factory(api_key):
+    def _factory(api_key, *, max_retries, timeout):
+        assert max_retries == 0 and timeout > 0
         return _Client(api_key)
 
     async def _hf(prompt, system_prompt):
@@ -111,7 +112,7 @@ class TestKeyRotation:
                 return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
         class _Client:
-            def __init__(self, api_key):
+            def __init__(self, api_key, **options):
                 self.chat = SimpleNamespace(completions=_Completions())
 
         monkeypatch.setattr(groq_mod, "AsyncGroq", _Client)

@@ -136,7 +136,7 @@ def grouped_chart(query, sql, rows, profile):
     else:
         combined = sum(numbers)
         if len(winners) == 1:
-            summary = f"{winners[0]} accounted for {display(peak)} of {display(combined)}"
+            summary = f"{winners[0]} had the highest {label}, accounting for {display(peak)} of {display(combined)}"
             if shape == "pie":
                 summary += f" ({peak / combined:.1%})"
             summary += "."
@@ -147,3 +147,49 @@ def grouped_chart(query, sql, rows, profile):
         root_causes=[], news_context=[], anomalies=[], confidence=0.9,
         thinking=["Grouped uploaded rows in SQL", "Checked chart labels and values against the grouped result"],
     )
+
+
+def chart_change(query):
+    """Only a format change. Additional measures, filters or time ranges need a new plan."""
+    match = re.fullmatch(
+        r"(?:please )?(?:(?:show|display|plot|render|draw|convert|change|switch|make) "
+        r"(?:me )?)?(?:(?:it|this|that|these results|the same data) )?"
+        r"(?:as |in |to |into )?(?:a )?(bar|line|pie) (?:chart|graph|plot)[.!?]?",
+        " ".join(query.lower().split()),
+    )
+    return match[1] if match else None
+
+
+def change_chart(payload, shape):
+    """Redisplay one verified graph without regenerating its observations or citations."""
+    if not payload or not shape or len(payload.get("visuals") or []) != 1:
+        return None
+    try:
+        output = PipelineOutput.model_validate(payload)
+        visual = output.visuals[0]
+        intent = (visual.provenance or {}).get("intent")
+        if (visual.visual_type != "graph" or intent not in {"grouped_total", "public_series"}
+                or output.confidence <= 0 or output.clarification):
+            return None
+        props = visual.props
+        labels, datasets = props["labels"], props["datasets"]
+        if len(datasets) != 1 or not labels or len(labels) != len(datasets[0]["values"]):
+            return None
+        values = [Decimal(str(n)) for n in datasets[0]["values"]]
+        if not all(n.is_finite() for n in values):
+            return None
+        temporal = all(re.fullmatch(r"\d{4}(?:-\d\d(?:-\d\d)?)?", x) for x in labels)
+        if shape == "line" and (not temporal or labels != sorted(labels)):
+            return None
+        if shape == "pie" and (intent != "grouped_total" or temporal or min(values) < 0 or not sum(values)):
+            return None
+        props["chart_type"] = shape
+        output.query_log_id = None
+        output.thinking = ["Reused the previous observations and sources in this conversation"]
+        output.followups = []
+        if shape == "pie":
+            largest = values.index(max(values))
+            output.answer = output.summary = f"{labels[largest]} accounts for {max(values) / sum(values):.1%} of the displayed total."
+        return output
+    except (TypeError, ValueError, KeyError, ArithmeticError):
+        return None

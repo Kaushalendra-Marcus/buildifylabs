@@ -185,6 +185,14 @@ def required_tools_for_query(
     has_financial = bool(fin_entities)
     needs_stock = METRIC_STOCK in metrics
     needs_financial = METRIC_REVENUE in metrics or METRIC_PROFIT in metrics
+    if has_financial and re.search(r"\b(?:market\s*cap(?:itali[sz]ation)?s?|valuations?)\b", text, re.I):
+        if not requires_history:
+            _add("fundamentals")
+        # A series of closing prices cannot establish company valuation.
+        if not re.search(r"\b(?:stock|shares?|prices?|returns?|performance)\b", text, re.I):
+            needs_stock = False
+            if requires_history:
+                _add("snippets")
     if is_comp and len(entities) >= 2 and requires_history:
         # Canonical multi-entity historical comparison requirement.
         # History tools only when at least one financial entity exists;
@@ -214,8 +222,14 @@ def required_tools_for_query(
             _add("snippets")
         elif needs_financial and not has_financial:
             _add("snippets")
-        if entities and not (needs_stock or needs_financial) and not is_comp:
-            if has_financial:
+        if entities and not (needs_stock or needs_financial or required) and not is_comp:
+            # Unrecognized proper nouns are candidates for symbol resolution,
+            # not evidence that the question is about company finances.
+            if has_financial and re.search(
+                r"\b(?:valuation|market\s*cap(?:itali[sz]ation)?|enterprise value|"
+                r"fundamentals|p/?e(?: ratio)?|eps|ebitda|earnings|dividends?|balance sheet)\b",
+                text, re.I,
+            ):
                 _add("fundamentals")
             else:
                 _add("snippets")

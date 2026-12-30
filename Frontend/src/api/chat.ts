@@ -76,6 +76,26 @@ export async function sendQuery(
   onStage?: QueryStageHandler,
   onText?: QueryTextHandler,
 ): Promise<PipelineOutput> {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 120_000);
+  try {
+    return await requestAnswer(body, controller.signal, onStage, onText);
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new ApiError(408, { detail: 'The answer took over two minutes. Try again or narrow your question.' });
+    }
+    throw error;
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+
+async function requestAnswer(
+  body: ChatRequest,
+  signal: AbortSignal,
+  onStage?: QueryStageHandler,
+  onText?: QueryTextHandler,
+): Promise<PipelineOutput> {
   const active = sessionGuard();
   const { user } = useAuthStore.getState();
   const post = () => {
@@ -83,6 +103,7 @@ export async function sendQuery(
     headers.set('Content-Type', 'application/json');
     return fetch(apiUrl('/chat/stream'), {
       method: 'POST',
+      signal,
       headers,
       body: JSON.stringify(body),
     });

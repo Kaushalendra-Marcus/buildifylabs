@@ -24,7 +24,7 @@ _redis_init_attempted = False
 
 
 SCHEMA_VERSION = "evidence-v1"
-PARSER_VERSION = "parser-v1"
+PARSER_VERSION = "parser-v2"
 
 # Separate TTL policy per evidence class (P0#21): news/intraday short,
 # historical/fundamentals medium, stable research long.

@@ -151,3 +151,20 @@ async def public_series(query):
             return _planet_result(response.text, planets, task if sep else "")
     except (httpx.HTTPError, ValueError, TypeError, IndexError, KeyError, AttributeError, OverflowError):
         return None
+
+
+def series_followup(query, previous):
+    """Replace one dimension of an already verified World Bank request."""
+    prior = previous.lower().replace("u.s.", "us").replace("u.k.", "uk")
+    if "world bank" not in prior or not _bank(prior):
+        return None
+    task = query.lower().strip().rstrip("?.!").replace("u.s.", "us").replace("u.k.", "uk")
+    match = re.fullmatch(r"(?:what about|how about|and|now for|do the same for|show it for) (?:the )?(.+)", task)
+    if not match:
+        return None
+    target = match[1]
+    for options in (COUNTRIES, INDICATORS):
+        if target in options:
+            original = _one(prior, options)
+            return re.sub(r"\b" + original + r"\b", target, prior)
+    return None

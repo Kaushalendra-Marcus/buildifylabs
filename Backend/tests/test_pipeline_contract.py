@@ -1156,7 +1156,7 @@ class TestMaxSynthesizedVisuals:
     """Phase 2 (specs/06 FR9 hardening): ensure_visuals() honors the single
     tunable ceiling MAX_SYNTHESIZED_VISUALS instead of mixed literal caps."""
 
-    QUERY = "headphones outlook and news timeline"
+    QUERY = "headphones outlook, recommendations and news timeline"
     SNIPPETS = [
         "OneOdio Pro 10 price is $1999 with strong growth outlook, great gains",
         "Ant Esports price is $1499 with strong growth outlook, great gains",

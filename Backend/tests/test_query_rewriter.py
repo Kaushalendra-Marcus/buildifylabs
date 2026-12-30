@@ -136,7 +136,9 @@ class TestFanOutMerge:
         # Alignment: citation [n] always resolves to sources[n-1].
         assert len(result.context) == len(result.sources)
         assert result.sources[0]["url"] == "https://first-angle.example"
+        assert result.sources[1]["retrieved_at"]
         assert result.sources[1] == {
+            "retrieved_at": result.sources[1]["retrieved_at"],
             "title": "shared result",
             "url": "",
             "provider": "Firecrawl",

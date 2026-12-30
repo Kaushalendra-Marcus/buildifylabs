@@ -39,11 +39,11 @@ class RewriteOutput(BaseModel):
 _REWRITE_STRICT_SCHEMA = _to_strict_schema(RewriteOutput)
 
 # Time-sensitive intent: the model has no recency signal without this, so
-# "latest/current/this week" questions need topic="news" + time_range upstream.
+# "latest/current/this week" queries need a short cache lifetime. Only news requests need news search.
 TIME_SENSITIVE_RE = re.compile(
     r"\b(latest|current|today|now|breaking|live|real[\s-]?time|update[sd]?|"
     r"recent|this\s+(week|month|year|quarter)|past\s+\d+\s+days?|"
-    r"news|price right now)\b|\b20(2[4-9]|3\d)\b",
+    r"news|price right now)\b",
     re.IGNORECASE,
 )
 

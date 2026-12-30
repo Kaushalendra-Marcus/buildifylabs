@@ -105,6 +105,8 @@ def _healthy_keys() -> list[str]:
     return keys or [key for key in settings.groq_api_keys]
 
 
+# Key rotation already handles failures. SDK retries can otherwise wait a
+# full Retry-After interval on each key before the next one gets a turn.
 def _next_client() -> tuple[AsyncGroq, str]:
     """Round-robin client across healthy keys. Returns (client, key)."""
     global _key_cycle
@@ -115,7 +117,7 @@ def _next_client() -> tuple[AsyncGroq, str]:
         position = next(_key_cycle)
     key = keys[position % len(keys)]
     if key not in _clients:
-        _clients[key] = AsyncGroq(api_key=key)
+        _clients[key] = AsyncGroq(api_key=key, max_retries=0, timeout=20.0)
     return _clients[key], key
 
 
@@ -453,7 +455,7 @@ async def stream_response(
             if client is None:
                 # Module-global AsyncGroq (not a local import) so tests can
                 # patch groq_service.AsyncGroq at the _install seam.
-                client = AsyncGroq(api_key=key)
+                client = AsyncGroq(api_key=key, max_retries=0, timeout=20.0)
                 _clients[key] = client
             stream = await client.chat.completions.create(
                 model=selected_model,

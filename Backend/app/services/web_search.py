@@ -16,16 +16,17 @@ import re
 import time
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from json import JSONDecodeError
 from typing import Any, Optional, Union
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote, quote_plus, urlsplit
 
 import httpx
 
 from app.config import get_settings
 from app.services import cost_ledger
-from app.services.llm.context_budget import earnings_period, fit_pairs_to_budget, rank_snippet_pairs
+from app.services.llm.context_budget import earnings_period, fit_pairs_to_budget, rank_snippet_pairs, requested_domains
 from app.services.llm.langchain_pipeline import TOOL_CATALOG
 from app.services.llm.query_rewriter import (
     is_time_sensitive_query,
@@ -429,11 +430,42 @@ def _normalize_published_date(value: Any) -> Optional[str]:
     text = value.strip()
     if not text:
         return None
-    # Tavily returns ISO datetimes; the model only needs the day.
-    match = re.search(r"\d{4}-\d{2}-\d{2}", text)
-    if match:
-        return match.group(0)
-    return text[:10] or None
+    # Providers use both ISO timestamps and full RFC 2822 dates.
+    try:
+        return date.fromisoformat(text[:10]).isoformat()
+    except ValueError:
+        try:
+            return parsedate_to_datetime(text).date().isoformat()
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+
+def _news_article(url: str, query: str) -> bool:
+    """A publisher feed or repost is not a dated article."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        return False
+    if parts.scheme not in {"https", "http"} or not host:
+        return False
+    if re.fullmatch(r"/(?:tag|author|profile|topic|category)/[^/]+/?", parts.path, re.I):
+        return False
+    if re.search(r"\b(?:social media|posts?|facebook|instagram|reddit|twitter|linkedin|tiktok|x\.com)\b", query, re.I):
+        return True
+    return not any(host == domain or host.endswith("." + domain) for domain in (
+        "facebook.com", "instagram.com", "reddit.com", "twitter.com", "linkedin.com", "tiktok.com", "x.com"
+    ))
+
+
+def _news_window(query: str, today: date):
+    if re.search(r"\btoday\b", query, re.I):
+        return today
+    if re.search(r"\bthis week\b", query, re.I):
+        return today - timedelta(days=today.weekday())
+    if re.search(r"\b(?:(?:last|past) 7 days|past week)\b", query, re.I):
+        return today - timedelta(days=6)
+    return None
 
 
 # Corporate suffixes ignored when comparing a Yahoo quote name to the
@@ -558,19 +590,20 @@ async def _fetch_market_series(
         response.raise_for_status()
         payload = response.json()
         chart = payload["chart"]["result"][0]
-        closes = [
-            value
-            for value in chart["indicators"]["quote"][0]["close"]
-            if value is not None
+        # A missing close in the middle must also drop its timestamp.
+        observations = [
+            (stamp, close) for stamp, close in zip(
+                chart["timestamp"], chart["indicators"]["quote"][0]["close"], strict=True
+            ) if close is not None and stamp is not None
         ]
+        closes = [value for _, value in observations]
         if len(closes) < 2 or closes[0] == 0:
             return None
         change = (closes[-1] - closes[0]) / closes[0] * 100
         currency = chart["meta"].get("currency", "")
-        timestamps = chart.get("timestamp", [])
         labels = [
-            datetime.fromtimestamp(timestamp, timezone.utc).strftime("%b %d")
-            for timestamp in timestamps[-len(closes):]
+            datetime.fromtimestamp(stamp, timezone.utc).strftime("%b %d")
+            for stamp, _ in observations
         ]
         text = (
             f"{entity} ({symbol}) one-month market data: "
@@ -591,7 +624,7 @@ async def _fetch_market_series(
             "provider": "Yahoo Finance",
         }
         return text, series, source
-    except (KeyError, IndexError, JSONDecodeError, ValueError, httpx.HTTPError) as exc:
+    except (KeyError, IndexError, TypeError, OverflowError, JSONDecodeError, ValueError, httpx.HTTPError) as exc:
         logger.warning("Market data lookup failed for %s: %s", entity, exc)
         return None
 
@@ -1258,18 +1291,13 @@ async def _tavily_search(
     settings,
     time_sensitive: bool = False,
 ) -> list[tuple]:
-    """Returns (text, url, provider, published_date, score) tuples, answer first.
-
-    Time-sensitive queries route to topic="news" + time_range="week" so the
-    model sees fresh results; everything else uses topic="general".
-    published_date/score come straight from Tavily (no guessing).
-    """
+    """Retrieve attributable pages. Provider-generated answers have no source URL."""
     body: dict[str, Any] = {
         "api_key": settings.WEB_SEARCH_API_KEY,
         "query": query_item,
         "search_depth": "basic",
         "max_results": settings.WEB_SEARCH_MAX_RESULTS,
-        "include_answer": True,
+        "include_answer": False,
     }
     if time_sensitive:
         body["topic"] = "news"
@@ -1282,10 +1310,8 @@ async def _tavily_search(
     response.raise_for_status()
     payload = response.json()
     triples: list[tuple] = []
-    if payload.get("answer"):
-        triples.append((str(payload["answer"]), "", "Tavily", None, None))
     for item in payload.get("results", []):
-        if not item.get("content"):
+        if not item.get("content") or not item.get("url"):
             continue
         triples.append(
             (
@@ -1929,7 +1955,9 @@ async def _snippets_for_query(
         tasks.append(_tavily_search(client, query_item, settings, time_sensitive))
     if getattr(settings, "FIRECRAWL_API_KEY", None):
         tasks.append(_firecrawl_search(client, query_item, settings, time_sensitive))
-    results = await asyncio.gather(*tasks, return_exceptions=True)
+    results = await asyncio.gather(
+        *(asyncio.wait_for(task, timeout=8) for task in tasks), return_exceptions=True
+    )
     merged: list[tuple] = []
     for result in results:
         if isinstance(result, Exception):
@@ -2032,16 +2060,30 @@ async def search_web(
         search_queries = [anchored, *[q for q in search_queries if year in q and q != anchored]][:MAX_SEARCH_QUERIES]
         time_sensitive = False
 
-    # Generic search framing is not enough for a daily-series request:
-    # headlines tend to win and contain only one total. Add bounded,
-    # evidence-shaped queries so providers return explicit Day N rows and a
-    # budget/release-date source. Keep the original framed queries intact.
+    # Freshness and publication type are independent. A current release,
+    # policy or statistic may live on a page published months ago.
+    news_only = bool(time_sensitive and re.search(
+        r"\b(news|headlines|breaking|newsworthy|this week|today.s updates)\b", raw_text, re.I
+    ))
+    today = datetime.now(timezone.utc).date()
+    news_start = _news_window(raw_text, today) if news_only else None
+    if time_sensitive and not evidence_class:
+        evidence_class = "news" if news_only else "intraday"
+    if isinstance(query, str) and not (period or ranking or boards):
+        domains = requested_domains(query)
+        if domains:
+            # Preserve explicit publisher constraints even when the rewriter drops them.
+            terms = re.sub(r"\bsite:\S+", "", search_queries[0], flags=re.I) if search_queries else query
+            search_queries = list(dict.fromkeys(
+                [f"site:{host} {terms.strip()}" for host in domains[:2]] + search_queries
+            ))[:MAX_SEARCH_QUERIES]
 
     # Repeat-query cache: same framed evidence reused within TTL for latency,
     # cost, and answer consistency.
     cache_key: Optional[str] = None
     try:
         from app.services.web_search_cache import (
+            ttl_for_evidence_class,
             get_cached_result,
             make_cache_key,
             set_cached_result,
@@ -2070,6 +2112,8 @@ async def search_web(
             evidence_class=evidence_class,
             provider_version=provider_version,
         )
+        if news_start:
+            cache_key += f":{news_start}:{today}"
         cached = await get_cached_result(cache_key)
         try:
             from app.services.web_search_cache import (
@@ -2264,6 +2308,13 @@ async def search_web(
                 except Exception as exc:
                     logger.warning("Required-tools backstop failed: %s", exc)
 
+            if news_only:
+                wants_snippets = True
+                wants_wiki = False
+            if wants_wiki and not (wants_market or wants_fundamentals or wants_market_history
+                                   or wants_financial_history or fred_targets):
+                # Entity summaries alone cannot resolve specific factual questions.
+                wants_snippets = True
             if ranking:
                 entities = []
                 wants_snippets = wants_extract = True
@@ -2297,103 +2348,44 @@ async def search_web(
             except Exception as exc:
                 logger.warning("Entity typing failed, using all entities: %s", exc)
                 _market_entities = list(entities or [])
-            if _market_entities and (
-                wants_market
-                or wants_fundamentals
-                or wants_market_history
-                or wants_financial_history
-            ):
-                for entity in _market_entities:
-                    symbol = await _resolve_symbol(client, entity)
-                    if not symbol:
-                        continue
-                    jobs = []
-                    if wants_market:
-                        jobs.append(_fetch_market_series(client, entity, symbol))
-                    if wants_fundamentals:
-                        jobs.append(_fetch_fundamentals(client, entity, symbol))
-                    if wants_market_history:
-                        jobs.append(
-                            _fetch_market_history(
-                                client, entity, symbol, years=history_years
-                            )
-                        )
-                    if wants_financial_history:
-                        jobs.append(
-                            _fetch_financial_history(
-                                client, entity, symbol, years=history_years
-                            )
-                        )
-                    if not jobs:
-                        continue
-                    # Bounded per-entity fan-out (seen live: Yahoo crumb
-                    # handshake + 401-retry chaining to ~30s+ on bad
-                    # networks, stalling the whole evidence stage).
-                    # Snippets (planned alongside since the required-tools
-                    # fix) carry the answer when Yahoo is slow; a timeout
-                    # here degrades to empty structured evidence, never a
-                    # hung request.
-                    try:
-                        fetched_all = await asyncio.wait_for(
-                            asyncio.gather(*jobs, return_exceptions=True),
-                            timeout=25,
-                        )
-                    except asyncio.TimeoutError:
-                        logger.warning(
-                            "Yahoo adapters timed out for %r; continuing "
-                            "with other evidence.",
-                            entity,
-                        )
-                        continue
-                    for fetched in fetched_all:
-                        if isinstance(fetched, Exception) or fetched is None:
-                            continue
-                        text, payload, source = fetched
-                        if not isinstance(payload, dict):
-                            continue
-                        if "market_cap" in payload:
-                            fundamentals_texts.append(text)
-                            fundamentals.append(payload)
-                            fundamentals_sources.append(source)
-                        elif payload.get("is_historical") and (
-                            "net_income" in payload or "revenue" in payload
-                        ):
-                            financial_history_texts.append(text)
-                            financial_history.append(payload)
-                            financial_history_sources.append(source)
-                        elif payload.get("is_historical"):
-                            price_history_texts.append(text)
-                            price_history.append(payload)
-                            price_history_sources.append(source)
-                        else:
-                            market_texts.append(text)
-                            market_data.append(payload)
-                            market_sources.append(source)
 
-            if fred_targets:
-                fred_results = await asyncio.gather(
-                    *(
-                        _fetch_fred_series(client, label, series_id, settings)
-                        for label, series_id in fred_targets
-                    ),
-                    return_exceptions=True,
-                )
-                for fetched in fred_results:
-                    if isinstance(fetched, Exception) or fetched is None:
-                        continue
-                    text, series, source = fetched
-                    macro_texts.append(text)
-                    macro_data.append(series)
-                    macro_sources.append(source)
+            async def market_jobs(entity):
+                symbol = await _resolve_symbol(client, entity)
+                if not symbol:
+                    return []
+                jobs = []
+                if wants_market:
+                    jobs.append(_fetch_market_series(client, entity, symbol))
+                if wants_fundamentals:
+                    jobs.append(_fetch_fundamentals(client, entity, symbol))
+                if wants_market_history:
+                    jobs.append(
+                        _fetch_market_history(
+                            client, entity, symbol, years=history_years
+                        )
+                    )
+                if wants_financial_history:
+                    jobs.append(
+                        _fetch_financial_history(
+                            client, entity, symbol, years=history_years
+                        )
+                    )
+                return await asyncio.gather(*jobs, return_exceptions=True)
 
-            # Honest-gap disclosure (P4): macro wanted but nothing fetched.
-            macro_note = _macro_gap_note(
-                query_text or "", fred_targets, macro_data, settings
-            )
-
+            # Limit the whole symbol lookup plus adapters, in parallel across
+            # the bounded entity set. Keep results in the original entity order.
+            market_coros = [
+                asyncio.wait_for(market_jobs(entity), timeout=12)
+                for entity in _market_entities
+                if wants_market or wants_fundamentals or wants_market_history or wants_financial_history
+            ]
+            fred_coros = [
+                _fetch_fred_series(client, label, series_id, settings)
+                for label, series_id in fred_targets
+            ]
             snippet_coros = (
                 [
-                    _snippets_for_query(client, item, settings, time_sensitive)
+                    _snippets_for_query(client, item, settings, news_only)
                     for item in search_queries
                     if item
                 ]
@@ -2424,10 +2416,53 @@ async def search_web(
                 _tavily_extract(client, url, query_text or "", settings)
                 for url in extract_urls
             ]
-            fanout = await asyncio.gather(
-                *(snippet_coros + wiki_coros + extract_coros),
-                return_exceptions=True,
+            market_results, fred_results, fanout = await asyncio.gather(
+                asyncio.gather(*market_coros, return_exceptions=True),
+                asyncio.gather(*fred_coros, return_exceptions=True),
+                asyncio.gather(*(snippet_coros + wiki_coros + extract_coros), return_exceptions=True),
             )
+            for fetched_all in market_results:
+                if isinstance(fetched_all, Exception):
+                    logger.warning("Market adapter unavailable: %s", type(fetched_all).__name__)
+                    continue
+                for fetched in fetched_all:
+                    if isinstance(fetched, Exception) or fetched is None:
+                        continue
+                    text, payload, source = fetched
+                    if not isinstance(payload, dict):
+                        continue
+                    if "market_cap" in payload:
+                        fundamentals_texts.append(text)
+                        fundamentals.append(payload)
+                        fundamentals_sources.append(source)
+                    elif payload.get("is_historical") and (
+                        "net_income" in payload or "revenue" in payload
+                    ):
+                        financial_history_texts.append(text)
+                        financial_history.append(payload)
+                        financial_history_sources.append(source)
+                    elif payload.get("is_historical"):
+                        price_history_texts.append(text)
+                        price_history.append(payload)
+                        price_history_sources.append(source)
+                    else:
+                        market_texts.append(text)
+                        market_data.append(payload)
+                        market_sources.append(source)
+
+            for fetched in fred_results:
+                if isinstance(fetched, Exception) or fetched is None:
+                    continue
+                text, series, source = fetched
+                macro_texts.append(text)
+                macro_data.append(series)
+                macro_sources.append(source)
+
+            # Honest-gap disclosure (P4): macro wanted but nothing fetched.
+            macro_note = _macro_gap_note(
+                query_text or "", fred_targets, macro_data, settings
+            )
+
             snippet_lists = fanout[: len(snippet_coros)]
             knowledge_texts: list[str] = []
             knowledge_sources: list[dict] = []
@@ -2455,6 +2490,12 @@ async def search_web(
                 text, url, provider, published_date, score = _coerce_triple(
                     raw_triple
                 )
+                if news_only and url and not _news_article(url, raw_text):
+                    continue
+                if news_only and published_date and published_date > today.isoformat():
+                    continue
+                if news_start and not (news_start.isoformat() <= (published_date or "") <= today.isoformat()):
+                    continue
                 if (period or ranking or boards or revenue_request) and not url:
                     continue
                 text_key = " ".join(text.lower().split())
@@ -2570,7 +2611,7 @@ async def search_web(
                     extra_texts, extra_payloads, extra_sources = (
                         await _research_missing_financials(
                             client, settings, missing,
-                            history_years, time_sensitive,
+                            history_years, False,
                         )
                     )
                     for text, payload, source in zip(
@@ -2660,7 +2701,7 @@ async def search_web(
                         _recovery_lists = await asyncio.gather(
                             *(
                                 _snippets_for_query(
-                                    client, item, settings, time_sensitive
+                                    client, item, settings, news_only
                                 )
                                 for item in _recovery_queries
                             ),
@@ -2784,6 +2825,8 @@ async def search_web(
                 research_notes,
                 macro_note,
             )
+            retrieved = datetime.now(timezone.utc).isoformat()
+            result.sources = [{**source, "retrieved_at": retrieved} for source in result.sources]
             if cache_key:
                 # Never cache a totally empty result: one provider outage
                 # would otherwise poison the key for the full TTL and every
@@ -2812,6 +2855,8 @@ async def search_web(
                                 "research_notes": result.research_notes,
                                 "macro_note": result.macro_note,
                             },
+                            ttl_seconds=min(settings.WEB_SEARCH_CACHE_TTL_SECONDS,
+                                            ttl_for_evidence_class(evidence_class)) if evidence_class else None,
                         )
                     except Exception as exc:
                         logger.warning("Web-search cache store failed: %s", exc)

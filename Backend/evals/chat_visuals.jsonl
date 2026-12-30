@@ -1,0 +1,5 @@
+# Append to the sales questions in sql_golden.jsonl for the 14-case chat suite.
+{"id":"chart-11","question":"Show a bar chart of total revenue by region","chart":"bar","series":{"North":550,"East":500,"West":470}}
+{"id":"chart-12","question":"Show that as a pie chart","followup":true,"chart":"pie","series":{"North":550,"East":500,"West":470}}
+{"id":"chart-13","question":"Show a line chart of daily revenue","chart":"line","series":{"2025-03-01":100,"2025-03-02":200,"2025-03-03":150,"2025-03-04":50,"2025-03-05":300,"2025-03-08":120,"2025-03-09":180,"2025-03-10":250,"2025-03-11":80,"2025-03-12":90}}
+{"id":"chart-14","question":"Show total units by product for the East region","chart":"bar","series":{"B":28,"A":22}}

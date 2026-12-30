@@ -248,3 +248,21 @@ it.each(['same', 'different'])('only retries a rejected guest query for the same
     useAuthStore.getState().signOut()
   }
 })
+
+it('ends a stalled answer without automatically submitting another request', async () => {
+  vi.useFakeTimers()
+  const post = vi.fn((_url: string, options: RequestInit) =>
+    new Promise<Response>((_, reject) => {
+      options.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+    }))
+  vi.stubGlobal('fetch', post)
+  try {
+    const result = expect(sendQuery({ query: 'q' })).rejects.toMatchObject({ status: 408 })
+    await vi.advanceTimersByTimeAsync(120_000)
+    await result
+    expect(post).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})

@@ -11,6 +11,7 @@ make evidence selection worse, never crash a chat request.
 import re
 from datetime import datetime, timezone
 from typing import Optional
+from urllib.parse import urlsplit
 
 CHARS_PER_TOKEN_ESTIMATE = 4  # heuristic; intentionally no tokenizer dependency
 
@@ -36,8 +37,51 @@ def earnings_period(query: str) -> tuple[str, str] | None:
     return _ORDINALS[int(number) - 1] + " quarter", year
 
 
+def is_news_digest(query: str) -> bool:
+    return bool(re.search(r"\b(?:latest news|headlines|breaking news|news roundup)\b", query or "", re.I)
+                and not re.search(r"\b(?:compare|table|chart|financial|revenue|funding|price|stock|outlook|sentiment)\b", query or "", re.I))
+
+
+def is_fact_lookup(query: str) -> bool:
+    """Single factual lookups need a concise citation, not a synthesized dashboard."""
+    text = query or ""
+    return bool(re.search(r"\b(when|where|who|what (?:is|was)|which (?:date|year|version))\b", text, re.I)
+                and not re.search(
+                    r"\b(chart|plot|graph|visuali[sz]e|table|compare|comparison|versus|vs|"
+                    r"growth|change|trend|over time|breakdown|by (?:year|month|quarter|country|region|product)|"
+                    r"history|timeline|news|forecast|top|best|rank|list|distribution|share of|each|across|"
+                    r"differences?|recommend|between|previous question|last \d+)\b", text, re.I))
+
+
+def requested_domains(query: str) -> list[str]:
+    """Recognize publisher domains without treating versions or decimals as sites."""
+    hosts = re.findall(
+        r"(?<![\w.@-])(?:www\.)?((?:[a-z0-9-]+\.)+[a-z]{2,24})(?![\w.-]|\.[a-z])",
+        (query or "").lower().replace(". ", " ").rstrip("."),
+    )
+    return list(dict.fromkeys(hosts))
+
+
 def _query_terms(query: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]{3,}", (query or "").lower()))
+
+
+def fact_excerpt(text: str, query: str, limit: int = 1300) -> str:
+    """Keep a contiguous passage near the requested facts on long pages."""
+    if len(text) <= limit:
+        return text
+    terms = _query_terms(query) - set(
+        "the what how was were for from when which who its according with cite sources latest".split()
+    )
+    def relevance(start):
+        window = text[start:start + limit]
+        overlap = len(_query_terms(window) & terms)
+        # Prefer a passage containing observations over a table of contents.
+        return overlap, bool(re.search(r"\d[.,]\d|[$€£%]", window))
+
+    starts = range(0, len(text) - limit, limit // 2)
+    best = max([*starts, len(text) - limit], key=relevance)
+    return text[best:best + limit]
 
 
 def _term_overlap_score(text: str, query_terms: set[str]) -> float:
@@ -58,6 +102,8 @@ def _recency_score(published_date: Optional[str]) -> float:
     try:
         parsed = datetime.fromisoformat(str(published_date)[:10])
         days_old = (datetime.now(timezone.utc).date() - parsed.date()).days
+        if days_old < 0:
+            return 0.0
         if days_old <= 7:
             return 1.0
         if days_old <= 30:
@@ -85,6 +131,11 @@ def rank_snippet_pairs(
     try:
         if len(texts) != len(sources):
             return texts, sources
+        domains = requested_domains(query)
+        named = re.search(r"\baccording to (?:the )?([a-z]{3,})\b", query or "", re.I)
+        release = re.search(r"\b(?:latest|current|stable)\b", query or "", re.I) and re.search(
+            r"\b(?:version|release)\b", query or "", re.I)
+
         terms = _query_terms(query)
         period = earnings_period(query)
         indexed = list(enumerate(zip(texts, sources)))
@@ -97,6 +148,19 @@ def rank_snippet_pairs(
                 provider_score = 0.0
             recency = _recency_score(source.get("published_date"))
             overlap = _term_overlap_score(text, terms)
+            host = (urlsplit(str(source.get("url") or "")).hostname or "").lower()
+            preferred = any(host == site or host.endswith("." + site) for site in domains)
+            publisher = 1.0 if preferred else 0.0
+            if named and not domains and named[1].lower() in host.split(".")[-2:-1]:
+                publisher += 0.3
+            if release and host:
+                # A release index with patch versions beats a major-version guide.
+                if re.search(r"\b\d+\.\d+\.\d+\b", text):
+                    publisher += 0.25
+                if re.search(r"/(?:downloads?|releases?)(?:/latest)?/?$", urlsplit(source["url"]).path):
+                    publisher += 0.25
+                if host.startswith(("test.", "staging.", "dev.")):
+                    publisher -= 0.8
             if period and source.get("provider") != "your_documents":
                 quarter, year = period
                 label = f"q{_ORDINALS.index(quarter.split()[0]) + 1}"
@@ -108,8 +172,8 @@ def rank_snippet_pairs(
                 ))
                 # Archived reports should outrank newer stories. A search
                 # provider's generated summary is not a primary citation.
-                return float(matched) + 0.3 * bool(source.get("url")) + overlap * 0.4 + provider_score * 0.2
-            return provider_score * 0.4 + recency * 0.3 + overlap * 0.3
+                return publisher + float(matched) + 0.3 * bool(source.get("url")) + overlap * 0.4 + provider_score * 0.2
+            return publisher + provider_score * 0.35 + recency * 0.15 + overlap * 0.5
 
         ranked = sorted(indexed, key=_score, reverse=True)
         if sources and all(s.get("provider") == "your_documents" for s in sources):
